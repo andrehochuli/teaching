@@ -859,8 +859,8 @@ A derivada de cada bloco ganha uma \key{identidade}:
 \centering
 \begin{tikzpicture}[node distance=0.35cm, b/.style={draw=Accent, fill=SoftGray, rounded corners, minimum width=2.4cm, minimum height=0.55cm, font=\scriptsize}]
 \node[font=\scriptsize] (in) {$h^{(l-1)}$};
-\node[b, below=0.5cm of in] (l1) {Linear + BN};
-\node[b, below=of l1] (a1) {ReLU};
+\node[b, below=0.5cm of in] (l1) {BN + ReLU};
+\node[b, below=of l1] (a1) {Linear};
 \node[circle, draw=Accent, thick, below=0.45cm of a1, inner sep=1pt] (soma) {$+$};
 \node[font=\scriptsize, below=0.45cm of soma] (out) {$h^{(l)}$};
 \draw[-Latex, Accent2] (in) -- (l1);
@@ -870,6 +870,9 @@ A derivada de cada bloco ganha uma \key{identidade}:
 \draw[-Latex, red!70!black, thick] ($(in.south)+(0,-0.15)$) -- ++(1.8,0) |- (soma.east) node[pos=0.25, right, font=\scriptsize] {identidade};
 \node[draw=Accent2, dashed, rounded corners, fit=(l1) (a1), inner sep=0.12cm, label={[font=\scriptsize]left:$F$}] {};
 \end{tikzpicture}
+
+\vspace{0.15cm}
+\scriptsize Forma ``pré-ativação'' (He et al., ECCV 2016): o bloco termina numa camada linear, então o atalho soma uma correção que pode ser positiva ou negativa.
 \end{column}
 \end{columns}
 \end{frame}
@@ -942,25 +945,52 @@ MLP de \textbf{20 camadas} $\times$ 256 neurônios, nos dois datasets. Uma ferra
 % -----------------------------------------------------------------------------
 \begin{frame}{Placar Final (execução de referência)}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.53\textwidth}
+\begin{column}{0.48\textwidth}
 \textbf{CIFAR-10} \scriptsize(45\,000 imagens de treino)
 
 \vspace{0.1cm}
 \scriptsize
-\IfFileExists{figures/placar_cifar.tex}{\input{figures/placar_cifar.tex}}{\figura{}{figures/placar_cifar.tex}}
+\IfFileExists{figures/placar_cifar.tex}{\resizebox{\linewidth}{!}{\input{figures/placar_cifar.tex}}}{\figura{}{figures/placar_cifar.tex}}
 \end{column}
-\begin{column}{0.45\textwidth}
+\begin{column}{0.48\textwidth}
 \textbf{HIGGS} \scriptsize(1\,000\,000 de eventos de treino)
 
 \vspace{0.1cm}
 \scriptsize
-\IfFileExists{figures/placar_higgs.tex}{\input{figures/placar_higgs.tex}}{\figura{}{figures/placar_higgs.tex}}
+\IfFileExists{figures/placar_higgs.tex}{\resizebox{\linewidth}{!}{\input{figures/placar_higgs.tex}}}{\figura{}{figures/placar_higgs.tex}}
 \end{column}
 \end{columns}
 
 \vspace{0.3cm}
 \scriptsize Execução de referência em CPU (4 núcleos), por isso os tempos são altos; no Colab com GPU são bem menores.
 Os números da turma variam com a semente e o hardware.
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Mesmo Orçamento: a Profundidade Ajudou?}
+\centering
+\figura{width=0.95\linewidth}{figures/largura_profundidade.png}
+
+\raggedright
+\small
+\begin{itemize}
+  \item \textbf{CIFAR-10:} de 1 a 8 camadas, tudo entre 51\% e 53\%. Quase todos os parâmetros estão na 1ª camada (3072 pesos por neurônio).
+  \item \textbf{HIGGS:} com os mesmos 200 mil parâmetros, a AUC sobe de 0,818 para 0,837. Aqui a \key{composição} rende.
+\end{itemize}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{A Escada: Rede de 20 Camadas}
+\centering
+\figura{width=0.95\linewidth}{figures/escada.png}
+
+\raggedright
+\small
+\begin{itemize}
+  \item Sigmoide e ReLU com a inicialização padrão ficam no \key{acaso}: o gradiente chega à 1ª camada com $10^{-17}$ e $10^{-8}$.
+  \item \key{He} dá o maior salto. A BN sozinha não ajudou com SGD e $\eta=0{,}01$; com $\eta=0{,}1$, é ela que segura o treino (CIFAR: 39\% sem BN $\times$ 49\% com BN).
+  \item Com tudo: 55\% no CIFAR, pouco acima das redes rasas. \key{Treinar} não é \key{generalizar}.
+\end{itemize}
 \end{frame}
 
 % -----------------------------------------------------------------------------
@@ -1018,6 +1048,35 @@ Alain \& Bengio (2016): congele a rede e treine \key{só um classificador linear
 \end{frame}
 
 % -----------------------------------------------------------------------------
+\begin{frame}{O que as Sondas Mostram}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small CIFAR-10 (20 camadas, caixa completa)}
+\small
+\begin{itemize}
+  \item Pixels: 29\%. Depois da \key{1ª camada}: 51\%.
+  \item As 19 camadas seguintes acrescentam uns \key{4 pontos}.
+  \item A profundidade quase não reorganiza a imagem.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small HIGGS (rede treinada só com as brutas)}
+\small
+\begin{itemize}
+  \item A sonda melhora \key{a cada camada} (56\% $\rightarrow$ 70\%).
+  \item As massas que mais separam sinal de ruído ($m_{bb}$, $m_{wbb}$, $m_{wwbb}$) aparecem nas camadas do meio: $R^2$ de $\sim$0,35 para $\sim$0,55.
+  \item As pouco úteis ($m_{lv}$, $m_{jlv}$) quase não aparecem.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+
+\vspace{0.3cm}
+\takeaway{A rede reconstrói \textbf{parte} das variáveis dos físicos, justamente as que ajudam na tarefa.}
+\end{frame}
+
+% -----------------------------------------------------------------------------
 \begin{frame}{CIFAR-10: Pixels Embaralhados}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.48\textwidth}
@@ -1047,7 +1106,7 @@ Uma permutação fixa dos 3072 pixels, igual para todas as imagens:
 \begin{block}{\small HIGGS}
 \small
 Os físicos sabiam \textbf{quais combinações} das medidas importavam e as calcularam à mão.
-A MLP profunda aprende combinações parecidas sozinha: a profundidade faz o papel do \key{especialista}.
+A MLP profunda reconstrói parte delas sozinha, justamente as que mais separam sinal de ruído: a profundidade faz parte do papel do \key{especialista}.
 \end{block}
 \end{column}
 \begin{column}{0.48\textwidth}
@@ -1066,7 +1125,7 @@ A MLP precisa reaprender o mesmo detector para cada posição, com pesos diferen
 & \textbf{CIFAR-10} & \textbf{HIGGS} \\
 \midrule
 Tipo de dado & imagem (espacial) & tabular \\
-O que a profundidade fez & pouco & muito \\
+O que a profundidade fez & pouco ($\sim$52\% com 1 a 8 camadas) & ajudou (AUC 0,818 $\rightarrow$ 0,837) \\
 Onde está o limite & na forma de olhar a imagem & nos dados e no treino \\
 \bottomrule
 \end{tabular}
@@ -1116,6 +1175,7 @@ Onde está o limite & na forma de olhar a imagem & nos dados e no treino \\
   \item Glorot, X.; Bengio, Y. Understanding the difficulty of training deep feedforward neural networks. AISTATS, 2010.
   \item He, K.; Zhang, X.; Ren, S.; Sun, J. Delving deep into rectifiers. ICCV, 2015.
   \item He, K.; Zhang, X.; Ren, S.; Sun, J. Deep residual learning for image recognition. CVPR, 2016.
+  \item He, K.; Zhang, X.; Ren, S.; Sun, J. Identity mappings in deep residual networks. ECCV, 2016.
   \item Hornik, K. Approximation capabilities of multilayer feedforward networks. \emph{Neural Networks}, 1991.
   \item Ioffe, S.; Szegedy, C. Batch normalization. ICML, 2015.
   \item Kingma, D.; Ba, J. Adam: a method for stochastic optimization. ICLR, 2015.

@@ -1,0 +1,12 @@
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Modelo} & \textbf{Acurácia} & \textbf{AUC} & \textbf{Parâm.} & \textbf{Tempo (s)} \\
+\midrule
+logística (todas) & 63{,}9\% & 0,681 & 58 & 3 \\
+XGBoost (brutas) & 69{,}2\% & 0,759 & -- & 46 \\
+XGBoost (todas) & 75{,}2\% & 0,833 & -- & 54 \\
+MLP 4×256 (brutas) & 71{,}4\% & 0,785 & 204\,k & 95 \\
+MLP 4×256 (manuais) & 71{,}4\% & 0,794 & 200\,k & 117 \\
+MLP 4×256 (todas) & 75{,}5\% & \textbf{0,837} & 205\,k & 92 \\
+\bottomrule
+\end{tabular}
