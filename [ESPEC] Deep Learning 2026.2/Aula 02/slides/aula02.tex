@@ -53,8 +53,6 @@
 \definecolor{Accent2}{RGB}{86,120,154}
 \definecolor{SoftGray}{RGB}{242,244,247}
 \definecolor{DarkGray}{RGB}{55,60,67}
-\definecolor{Sinal}{RGB}{65,105,225}
-\definecolor{Ruido}{RGB}{218,165,32}
 \setbeamercolor{structure}{fg=Accent}
 \setbeamercolor{frametitle}{fg=Accent,bg=white}
 \setbeamercolor{title}{fg=Accent}
@@ -103,11 +101,14 @@
            {ó}{{\'o}}1 {õ}{{\~o}}1 {ô}{{\^o}}1 {ú}{{\'u}}1 {ç}{{\c{c}}}1 {→}{{$\rightarrow$}}1
 }
 
+% números da execução de referência (gerados por gerar_figuras.py); sem o arquivo, aparece "?"
+\IfFileExists{figures/numeros.tex}{\input{figures/numeros.tex}}{\newcommand{\num}[1]{?}}
+
 % -----------------------------------------------------------------------------
 % Metadata
 % -----------------------------------------------------------------------------
-\title[Deep Learning -- Aula 02: Redes Profundas]{Aula 02 -- Redes Profundas}
-\subtitle{Profundidade, Capacidade e Treinamento}
+\title[Deep Learning -- Aula 02: da MLP à CNN]{Aula 02 -- Treinando Redes Neurais}
+\subtitle{Da MLP à CNN}
 \author{Prof. Andre G. Hochuli}
 \institute{\small Pontif\'icia Universidade Cat\'olica do Paran\'a (PUCPR)\\
 Especializa\c{c}\~ao em Deep Learning\\[0.3em]
@@ -127,1062 +128,704 @@ Especializa\c{c}\~ao em Deep Learning\\[0.3em]
 % -----------------------------------------------------------------------------
 \begin{frame}{Plano de Aula}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.55\textwidth}
-\begin{enumerate}
-  \item \textbf{Abertura:} as 6 questões, dois datasets e o placar
-  \item \textbf{Bloco 1 -- Profundidade $\times$ largura}
-  \begin{itemize}\small
-    \item Baselines: logística e XGBoost
-    \item MLP larga $\times$ profunda, mesmo orçamento
-    \item HIGGS: medidas brutas $\times$ variáveis dos físicos
-  \end{itemize}
-  \item \textbf{Bloco 2 -- Capacidade e generalização}
-  \begin{itemize}\small
-    \item Curvas, overfitting e regularização
-    \item Rótulos aleatórios
-  \end{itemize}
-  \item \textbf{Bloco 3 -- Treinando redes profundas}
-  \begin{itemize}\small
-    \item PyTorch, MLP de 20 camadas e a caixa de ferramentas
-  \end{itemize}
-  \item \textbf{Fechamento -- O teto da MLP}
-\end{enumerate}
-\end{column}
-\begin{column}{0.42\textwidth}
-\centering
+\begin{column}{0.48\textwidth}
+\begin{block}{Parte 1 -- MLP: a imagem como vetor}
 \small
-\begin{tabular}{lrr}
-\toprule
-\textbf{Momento} & \textbf{Teoria} & \textbf{Prática} \\
-\midrule
-Abertura   & 10 min & --     \\
-Bloco 1    & 25 min & 45 min \\
-Bloco 2    & 25 min & 40 min \\
-Bloco 3    & 25 min & 45 min \\
-Fechamento & 25 min & --     \\
-\midrule
-\textbf{Total} & \multicolumn{2}{c}{\textbf{4 h}} \\
-\bottomrule
-\end{tabular}
-
-\vspace{0.4cm}
-\begin{block}{\small Material}
-\scriptsize Notebook: \texttt{Aula 02/Aula\_02\_Redes\_Profundas.ipynb}\\
-Colab com GPU (T4)
+\begin{itemize}
+  \item PyTorch em 5 minutos
+  \item Crescendo a rede: largura e profundidade
+  \item Treinando mais rápido: otimizadores, taxa de aprendizado, lote, BatchNorm
+  \item Overfitting: early stopping, dropout, weight decay, aumento de dados
+  \item O teto da MLP
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Parte 2 -- CNN (última hora)}
+\small
+\begin{itemize}
+  \item Os kernels que vocês já usaram em Visão Computacional
+  \item A camada convolucional: o kernel vira \key{peso aprendido}
+  \item Pooling e a primeira CNN
+  \item O que a CNN aprendeu
+\end{itemize}
 \end{block}
 \end{column}
 \end{columns}
-\end{frame}
 
-% =============================================================================
-\section{Abertura}
-% -----------------------------------------------------------------------------
-\begin{frame}{Onde Paramos: as 6 Questões da Aula 01}
-\small
-\begin{tabularx}{\linewidth}{c>{\RaggedRight}X c}
-\toprule
-\textbf{\#} & \textbf{Questão} & \textbf{Onde} \\
-\midrule
-1 & \key{Profundidade $\times$ largura:} muitas camadas estreitas ou poucas camadas largas? & Bloco 1 \\
-2 & \key{Complexidade dos dados:} relações não lineares exigem redes mais profundas? & Bloco 1, Fech. \\
-3 & \key{Capacidade de representação:} como saber se a arquitetura é insuficiente (ou excessiva)? & Bloco 2 \\
-4 & \key{Convergência:} por que redes profundas são mais difíceis de treinar? & Bloco 3 \\
-5 & \key{Generalização:} acertar mais no treino implica acertar mais em dados novos? & Bloco 2 \\
-6 & \key{Representação dos dados:} quanto a escolha das entradas muda a arquitetura necessária? & Bloco 1, Fech. \\
-\bottomrule
-\end{tabularx}
-
-\takeaway{Hoje, cada questão vira um experimento -- sempre em dois datasets lado a lado.}
+\vspace{0.4cm}
+\takeaway{Um só problema a aula toda: classificar as imagens do CIFAR-10.}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Dois Casos Lado a Lado}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.49\textwidth}
-\textbf{\large CIFAR-10}
-
-\vspace{0.1cm}
+\begin{frame}{O Problema: CIFAR-10}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.55\textwidth}
+\centering
 \figura{width=\linewidth}{figures/cifar_amostras.png}
-
-\small
-\begin{itemize}
-  \item Fotos coloridas $32\times32$, 10 classes
-  \item 60\,000 imagens (50\,000 treino, 10\,000 teste)
-  \item Entrada da MLP: \key{3072 pixels} (dado bruto)
-  \item Estrutura \key{espacial}: pixels vizinhos se relacionam
-\end{itemize}
 \end{column}
-\begin{column}{0.49\textwidth}
-\textbf{\large HIGGS}
-
-\vspace{0.1cm}
+\begin{column}{0.42\textwidth}
 \small
 \begin{itemize}
-  \item Colisões simuladas de partículas: \textcolor{Sinal}{\textbf{sinal}} (bóson de Higgs) $\times$ \textcolor{Ruido}{\textbf{ruído de fundo}}
-  \item 11 milhões de eventos (usaremos 1,2 milhão)
-  \item 28 colunas \key{tabulares}:
-  \begin{itemize}\scriptsize
-    \item \textbf{21 brutas}: o que o detector mede (momento, ângulos, jatos)
-    \item \textbf{7 manuais}: massas que os \textbf{físicos} calculam a partir das brutas
-  \end{itemize}
-  \item Métricas: acurácia e \key{AUC}
-\end{itemize}
-
-\vspace{0.1cm}
-\scriptsize Baldi, Sadowski \& Whiteson (2014), \emph{Nature Communications}.
-\end{column}
-\end{columns}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{HIGGS: o que os Físicos Sabem}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.40\textwidth}
-\small
-\begin{itemize}
-  \item As 21 medidas brutas descrevem \textbf{cada partícula} detectada: 1 lépton, 4 jatos e a energia faltante.
-  \item Os físicos combinam essas partículas em \key{massas invariantes} ($m_{jj}$, $m_{bb}$, $m_{wwbb}$, \dots).
-  \item As massas são \textbf{funções das brutas}: não trazem informação nova, trazem informação \key{mais fácil de usar}.
+  \item 60\,000 imagens coloridas, 32$\times$32 pixels, 10 classes.
+  \item Chutando, acerta-se \key{10\%}.
 \end{itemize}
 
 \vspace{0.2cm}
-\begin{alertblock}{\small Pergunta da aula}
-\small Uma rede profunda aprende sozinha, a partir das brutas, o que os físicos calcularam à mão?
-\end{alertblock}
-\end{column}
-\begin{column}{0.58\textwidth}
-\centering
-\figura{width=\linewidth}{figures/higgs_distribuicoes.png}
-
-\scriptsize Distribuição de algumas colunas no \textcolor{Sinal}{\textbf{sinal}} e no \textcolor{Ruido}{\textbf{ruído}}.
+\scriptsize
+\begin{tabular}{lrl}
+\toprule
+\textbf{Parte} & \textbf{Imagens} & \textbf{Para quê} \\
+\midrule
+treino & 45\,000 & ajustar os pesos \\
+validação & 5\,000 & comparar e decidir \\
+teste & 10\,000 & medir \textbf{só no final} \\
+\bottomrule
+\end{tabular}
 \end{column}
 \end{columns}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}[fragile]{O Placar}
-Cada modelo treinado na aula entra no placar:
+\begin{frame}{Como a MLP Enxerga uma Imagem}
+\centering
+\begin{tikzpicture}[x=0.32cm, y=0.32cm]
+\foreach \c/\col [count=\k from 0] in {R/red, G/green!60!black, B/blue} {
+  \begin{scope}[shift={(\k*1.2,-\k*1.2)}]
+    \fill[\col!35, draw=\col] (0,0) rectangle (8,8);
+    \foreach \i in {1,...,7} {\draw[\col!60, very thin] (\i,0) -- (\i,8); \draw[\col!60, very thin] (0,\i) -- (8,\i);}
+  \end{scope}
+}
+\node[font=\scriptsize, align=center] at (5.2,-4.6) {imagem: $3 \times 32 \times 32$};
+\draw[-Latex, Accent, very thick] (12.5,3) -- node[above, font=\scriptsize] {\texttt{nn.Flatten()}} (18.5,3);
+\foreach \i in {0,...,23} {
+  \pgfmathsetmacro{\cor}{\i<8 ? "red!45" : (\i<16 ? "green!50!black!45" : "blue!45")}
+  \fill[\cor, draw=white] (19+\i*0.75,2.4) rectangle ++(0.75,1.2);
+}
+\node[font=\scriptsize] at (28,1.2) {vetor de \textbf{3072} números};
+\end{tikzpicture}
+
+\vspace{0.6cm}
+\begin{itemize}
+  \item A MLP recebe os pixels \key{enfileirados}: cada neurônio da 1ª camada tem um peso para cada um dos 3072 números.
+  \item A informação de \key{quem é vizinho de quem} se perde. Guarde isso: vai ser o fim da Parte 1.
+\end{itemize}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}[fragile]{PyTorch em 5 Minutos}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.5\textwidth}
+\begin{lstlisting}
+modelo = nn.Sequential(
+    nn.Flatten(),
+    nn.Linear(3072, 256), nn.ReLU(),
+    nn.Linear(256, 10),
+)
+perda_fn = nn.CrossEntropyLoss()
+otimizador = torch.optim.SGD(
+    modelo.parameters(), lr=0.01)
+
+for x, y in lotes:
+    saida = modelo(x)          # 1. prever
+    perda = perda_fn(saida, y) # 2. medir o erro
+    otimizador.zero_grad()
+    perda.backward()           # 3. gradientes
+    otimizador.step()          # 4. ajustar
+\end{lstlisting}
+\end{column}
+\begin{column}{0.46\textwidth}
+\small
+\begin{itemize}
+  \item \key{Modelo:} as camadas, em ordem.
+  \item \key{Perda:} um número que mede o erro.
+  \item \key{Otimizador:} a regra que ajusta os pesos.
+  \item \key{Gradiente:} para cada peso, para que lado mexer para o erro diminuir. Uma linha: \texttt{backward()}.
+\end{itemize}
+
+\vspace{0.2cm}
+\scriptsize
+\textbf{Lote} (\emph{batch}): imagens usadas em cada ajuste.\\
+\textbf{Época}: uma passada por todo o treino.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{O Placar}
+\small
+Toda chamada de \texttt{treinar()} mostra perda e acurácia no treino e na validação, a cada época, e anota uma linha no placar:
 
 \vspace{0.3cm}
 \centering
-\small
-\begin{tabular}{llcccc}
+\scriptsize
+\begin{tabular}{lrrrrr}
 \toprule
-\textbf{Dataset} & \textbf{Modelo} & \textbf{Acurácia} & \textbf{AUC} & \textbf{Parâmetros} & \textbf{Tempo} \\
+\textbf{modelo} & \textbf{parâmetros} & \textbf{épocas} & \textbf{acc treino} & \textbf{acc validação} & \textbf{tempo (s)} \\
 \midrule
-CIFAR-10 & logística & ? & -- & 30\,730 & ? \\
-CIFAR-10 & MLP \dots & ? & -- & ? & ? \\
-HIGGS    & logística & ? & ? & 58 & ? \\
-HIGGS    & XGBoost   & ? & ? & ? & ? \\
-HIGGS    & MLP \dots & ? & ? & ? & ? \\
-\multicolumn{6}{c}{\dots} \\
+logística & 30\,730 & 10 & \dots & \dots & \dots \\
+MLP 1$\times$256 & 789\,258 & 10 & \dots & \dots & \dots \\
+\dots & & & & & \\
 \bottomrule
 \end{tabular}
 
 \vspace{0.4cm}
 \raggedright
-\begin{lstlisting}
-registrar(dataset, bloco, modelo, acc, auc, parametros, tempo)   # uma linha a cada experimento
-mostrar_placar("HIGGS")                                           # tabela parcial ou completa
-\end{lstlisting}
-
-\takeaway{No fechamento: até onde uma MLP consegue chegar em cada tipo de dado?}
+\small
+\begin{itemize}
+  \item As decisões (qual rede, quantas épocas) usam a \key{validação}.
+  \item O \key{teste} é usado uma vez, no fim, com as duas melhores redes.
+\end{itemize}
 \end{frame}
 
 % =============================================================================
-\abrebloco{Bloco 1}{Profundidade $\times$ Largura}{Questões 1, 2 e 6}
+\abrebloco{Parte 1}{MLP: a Imagem como Vetor}{Crescer a rede, treinar mais rápido, evitar a decoreba}
 % -----------------------------------------------------------------------------
-\begin{frame}{Aproximação Universal}
-\begin{block}{Teorema (Cybenko, 1989; Hornik, 1991)}
-Uma MLP com \textbf{uma única camada escondida}, com neurônios suficientes e ativação não linear,
-aproxima qualquer função contínua em um domínio limitado com erro tão pequeno quanto se queira.
-\end{block}
-
-\vspace{0.3cm}
+\begin{frame}{Crescendo a Rede}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\textbf{O que o teorema diz}
-\begin{itemize}\small
-  \item A rede \key{existe}
-  \item Largura basta, em princípio
-\end{itemize}
-\end{column}
-\begin{column}{0.48\textwidth}
-\textbf{O que ele não diz}
-\begin{itemize}\small
-  \item \key{Quantos} neurônios são necessários
-  \item Se o treino vai \key{encontrar} esses pesos
-  \item Se a rede vai \key{generalizar}
-\end{itemize}
-\end{column}
-\end{columns}
-
-\takeaway{Então, para que profundidade?}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Profundidade = Composição}
+\begin{column}{0.46\textwidth}
 \small
-Uma camada com 2 neurônios ReLU calcula a ``tenda'' $f(x) = 2\,\mathrm{ReLU}(x) - 4\,\mathrm{ReLU}(x - \tfrac12)$.
-Empilhar camadas é \key{compor} funções:
-
-\vspace{0.1cm}
-\centering
-\begin{tikzpicture}
-\pgfplotsset{tenda/.style={width=4.8cm, height=3.4cm, xmin=0, xmax=1, ymin=0, ymax=1.1,
-  xtick={0,1}, ytick={0,1}, tick label style={font=\tiny}}}
-\begin{axis}[tenda, title={\scriptsize $f$: 1 camada}]
-\addplot[Accent, very thick] coordinates {(0,0) (0.5,1) (1,0)};
-\end{axis}
-\begin{axis}[tenda, at={(5.0cm,0)}, title={\scriptsize $f\circ f$: 2 camadas}]
-\addplot[Accent, very thick] coordinates {(0,0) (0.25,1) (0.5,0) (0.75,1) (1,0)};
-\end{axis}
-\begin{axis}[tenda, at={(10.0cm,0)}, title={\scriptsize $f\circ f\circ f$: 3 camadas}]
-\addplot[Accent, very thick] coordinates {(0,0) (0.125,1) (0.25,0) (0.375,1) (0.5,0) (0.625,1) (0.75,0) (0.875,1) (1,0)};
-\end{axis}
-\end{tikzpicture}
-
-\vspace{0.1cm}
-\raggedright
 \begin{itemize}
-  \item $L$ camadas de 2 neurônios produzem $2^{L}$ pedaços lineares.
-  \item Uma rede \textbf{rasa} precisa de um número de neurônios \key{exponencial em $L$} para o mesmo resultado (Telgarsky, 2016).
-  \item Cada camada \textbf{reaproveita} o que a anterior calculou.
-\end{itemize}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Comparação Justa: o Mesmo Orçamento de Parâmetros}
-\small
-Para $d$ entradas, $L$ camadas de largura $w$ e $K$ classes:
-\[
-N_{\text{parâmetros}} = \underbrace{(d+1)\,w}_{\text{1ª camada}} + \underbrace{(L-1)(w+1)\,w}_{\text{camadas internas}} + \underbrace{(w+1)\,K}_{\text{saída}}
-\]
-
-\vspace{0.3cm}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\centering
-\textbf{CIFAR-10} ($d = 3072$, orçamento 1,6\,M)
-
-\vspace{0.1cm}
-\begin{tabular}{ccc}
-\toprule
-$L$ & $w$ & \% na 1ª camada \\
-\midrule
-1 & 519 & 100\% \\
-2 & 452 & 87\% \\
-4 & 379 & 73\% \\
-8 & 306 & 59\% \\
-\bottomrule
-\end{tabular}
-\end{column}
-\begin{column}{0.48\textwidth}
-\centering
-\textbf{HIGGS} ($d = 28$, orçamento 200\,k)
-
-\vspace{0.1cm}
-\begin{tabular}{ccc}
-\toprule
-$L$ & $w$ & \% na 1ª camada \\
-\midrule
-1 & 6452 & 94\% \\
-2 & 431 & 6\% \\
-4 & 253 & 4\% \\
-8 & 166 & 2\% \\
-\bottomrule
-\end{tabular}
-\end{column}
-\end{columns}
-
-\takeaway{No CIFAR, quase todo o orçamento vai para olhar os 3072 pixels.}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Linhas de Base}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\textbf{Regressão logística}
-\begin{itemize}\small
-  \item MLP \key{sem camada escondida}: \texttt{camadas=[]}
-  \item O \texttt{n\_ocultos = 0} da Aula 01
-  \item Fronteiras lineares: é o \key{piso}
-\end{itemize}
-
-\vspace{0.3cm}
-\centering
-\begin{tikzpicture}[x=1cm,y=0.55cm,
-  n/.style={circle,draw=Accent,fill=SoftGray,minimum size=0.35cm,inner sep=0}]
-\foreach \y in {0,...,4} \node[n] (i\y) at (0,\y) {};
-\foreach \y in {1,3} \node[n,fill=Accent!30] (o\y) at (2,\y) {};
-\foreach \a in {0,...,4} \foreach \b in {1,3} \draw[Accent2!70] (i\a) -- (o\b);
-\node[below=0.1cm of i0, font=\scriptsize] {entradas};
-\node[below=0.75cm of o1, font=\scriptsize] {softmax};
-\end{tikzpicture}
-\end{column}
-\begin{column}{0.48\textwidth}
-\textbf{XGBoost} (só no HIGGS)
-\begin{itemize}\small
-  \item Soma de centenas de árvores de decisão; cada árvore corrige o erro das anteriores (\emph{gradient boosting})
-  \item O modelo mais forte em \key{dados tabulares} na prática: é a \key{barra a vencer}
-  \item Fica fora do CIFAR: 3072 colunas $\times$ 10 classes, e cada divisão olha \textbf{um pixel}
+  \item \key{Regressão logística:} nenhuma camada escondida. A linha de base.
+  \item \key{Camada escondida + ReLU:} $\max(0, x)$. Sem ativação não linear, camadas empilhadas continuam sendo uma camada linear.
+  \item \key{Largura:} mais neurônios por camada.
+  \item \key{Profundidade:} mais camadas.
 \end{itemize}
 
 \vspace{0.2cm}
-\centering
-\begin{tikzpicture}[level distance=0.6cm, sibling distance=0.8cm,
-  every node/.style={circle,draw=Accent,fill=SoftGray,minimum size=0.28cm,inner sep=0}, edge from parent/.style={draw=Accent2}]
-\node {} child {node {} child {node[fill=Accent!30] {}} child {node[fill=Accent!30] {}}} child {node[fill=Accent!30] {}};
-\begin{scope}[xshift=1.9cm]
-\node[draw=none,fill=none] at (-0.5,-0.6) {$+$};
-\node {} child {node[fill=Accent!30] {}} child {node {} child {node[fill=Accent!30] {}} child {node[fill=Accent!30] {}}};
-\end{scope}
-\node[draw=none,fill=none] at (3.4,-0.6) {$+\;\cdots$};
-\end{tikzpicture}
-\end{column}
-\end{columns}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{HIGGS: o Resultado de Baldi et al. (2014)}
-\small
-AUC no conjunto de teste, por conjunto de entradas (valores do artigo, 11 milhões de eventos):
-
-\vspace{0.2cm}
-\centering
-\begin{tabular}{lccc}
-\toprule
-\textbf{Modelo} & \textbf{Brutas (21)} & \textbf{Manuais (7)} & \textbf{Todas (28)} \\
-\midrule
-Árvores com boosting & 0,73 & 0,78 & 0,81 \\
-Rede rasa (1 camada) & 0,733 & 0,777 & 0,816 \\
-\textbf{Rede profunda} (5 camadas) & \textbf{0,880} & 0,800 & \textbf{0,885} \\
-\bottomrule
-\end{tabular}
-
-\vspace{0.3cm}
-\raggedright
-\begin{itemize}
-  \item Modelos rasos dependem das \key{variáveis manuais}.
-  \item A rede profunda com as \key{brutas} quase empata com quem tem \key{todas}: ela aprendeu combinações equivalentes às dos físicos.
-\end{itemize}
-
-\begin{alertblock}{\small Na prática de hoje}
-\small Com 1 milhão de eventos e alguns minutos de GPU, o resultado se repete? Até onde?
-\end{alertblock}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Prática -- Bloco 1 (45 min)}
-\begin{enumerate}
-  \item \textbf{1.1 Baselines:} logística nos dois datasets; XGBoost no HIGGS.
-  \item \textbf{1.2 Larga $\times$ profunda:} $L \in \{1, 2, 4, 8\}$ com o mesmo orçamento.
-  \item \textbf{1.3 HIGGS:} logística, XGBoost e MLP $4\times256$ com brutas, manuais e todas.
-\end{enumerate}
-
-\vspace{0.3cm}
-\begin{block}{Questões para análise}
-\small
-\begin{itemize}
-  \item Com o mesmo número de parâmetros, a rede mais profunda é melhor? Nos dois datasets?
-  \item Onde estão os parâmetros da MLP no CIFAR? O que isso diz sobre usar pixels como entrada?
-  \item A MLP com as \textbf{brutas} chega perto da MLP com \textbf{todas}? E o XGBoost?
-  \item Por que a logística não aproveita a informação que já está nas brutas?
-\end{itemize}
-\end{block}
-\end{frame}
-
-% =============================================================================
-\abrebloco{Bloco 2}{Capacidade e Generalização}{Questões 3 e 5}
-% -----------------------------------------------------------------------------
-\begin{frame}{Capacidade, Underfitting e Overfitting}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\small
-\key{Capacidade}: a variedade de funções que o modelo consegue representar (parâmetros, profundidade, largura).
-
-\vspace{0.2cm}
-\begin{itemize}
-  \item \textbf{Underfitting}: capacidade insuficiente, erra no treino e na validação.
-  \item \textbf{Overfitting}: capacidade sobrando e sem controle, acerta o treino e erra a validação.
-\end{itemize}
-
-\vspace{0.2cm}
-O que importa é a capacidade \key{em relação aos dados}: quantos exemplos há para cada parâmetro?
+\scriptsize Quase todos os parâmetros estão na 1ª camada: $3072 \times 1024 \approx 3{,}1$ milhões de pesos.
 \end{column}
 \begin{column}{0.5\textwidth}
 \centering
-\begin{tikzpicture}
-\begin{axis}[width=7.2cm, height=5.2cm, xmin=0, xmax=10, ymin=0, ymax=1.05,
-  xlabel={\small capacidade}, ylabel={\small erro}, xtick=\empty, ytick=\empty, axis lines=left,
-  legend style={font=\scriptsize, at={(0.98,0.98)}, anchor=north east, draw=none}]
-\addplot[Accent, very thick, domain=0.3:10, samples=60] {0.9*exp(-0.45*x)+0.02};
-\addlegendentry{treino}
-\addplot[red!70!black, very thick, dashed, domain=0.3:10, samples=60] {0.9*exp(-0.45*x)+0.12+0.0045*x^2};
-\addlegendentry{validação}
-\draw[gray, densely dotted] (axis cs:3.9,0) -- (axis cs:3.9,1.0);
-\node[font=\scriptsize, align=center] at (axis cs:1.8,0.12) {underfitting};
-\node[font=\scriptsize, align=center] at (axis cs:7.5,0.12) {overfitting};
-\end{axis}
-\end{tikzpicture}
+\scriptsize
+\IfFileExists{figures/tab_crescer.tex}{\resizebox{\linewidth}{!}{\input{figures/tab_crescer.tex}}}{\figura{}{figures/tab_crescer.tex}}
+
+\vspace{0.3cm}
+\raggedright
+\small Com SGD e 10 épocas, crescer a rede custa muito mais tempo e quase não muda a validação: a rede grande \key{ainda nem terminou de aprender} (veja o treino).
 \end{column}
 \end{columns}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Lendo as Curvas de Treino e Validação}
+\begin{frame}{Profundo Demais: a Rede Para de Aprender}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.5\textwidth}
-\centering
-\begin{tikzpicture}
-\begin{axis}[width=7.2cm, height=5.2cm, xmin=0, xmax=40, ymin=0, ymax=2.4,
-  xlabel={\small época}, ylabel={\small perda}, xtick=\empty, ytick=\empty, axis lines=left,
-  legend style={font=\scriptsize, at={(0.98,0.98)}, anchor=north east, draw=none}]
-\addplot[Accent, very thick, domain=0:40, samples=60] {2.1*exp(-0.12*x)+0.05};
-\addlegendentry{treino}
-\addplot[red!70!black, very thick, dashed, domain=0:40, samples=60] {2.1*exp(-0.12*x)+0.55+0.0009*x^2};
-\addlegendentry{validação}
-\draw[gray, densely dotted] (axis cs:11,0) -- (axis cs:11,2.2);
-\node[font=\scriptsize, align=center] at (axis cs:17,1.6) {melhor época\\(early stopping)};
-\end{axis}
-\end{tikzpicture}
+\begin{column}{0.45\textwidth}
+\small
+MLP com \textbf{10 camadas} de 256 neurônios: acurácia de \key{\num{accProfunda}}, o mesmo que chutar.
+
+\vspace{0.2cm}
+\textbf{Por quê?} O sinal de correção (o gradiente) volta da saída até a entrada, camada por camada, e \key{encolhe} a cada uma.
+
+\vspace{0.2cm}
+Nas primeiras camadas ele é cerca de \key{\num{razaoGrad}$\times$ menor} que na saída: elas não aprendem, e as de cima recebem lixo.
 \end{column}
+\begin{column}{0.52\textwidth}
+\centering
+\figura{width=\linewidth}{figures/gradiente_camadas.png}
+\end{column}
+\end{columns}
+
+\takeaway{Problema: rede profunda que não aprende. Solução: BatchNorm (daqui a pouco).}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Treinando Mais Rápido: Otimizadores}
+\begin{columns}[T,onlytextwidth]
 \begin{column}{0.48\textwidth}
 \small
 \begin{itemize}
-  \item As duas curvas caem juntas: o modelo está \key{aprendendo}.
-  \item O treino continua caindo e a validação \key{sobe}: começou a \key{decorar}.
-  \item A distância entre as curvas é o \key{gap de generalização}.
+  \item \key{SGD:} passo = taxa $\times$ gradiente. Simples, mas lento em ``vales'' longos e rasos.
+  \item \key{SGD com momento:} lembra a direção dos passos anteriores, como uma bola que ganha velocidade na descida.
+  \item \key{Adam:} ajusta o tamanho do passo \textbf{para cada peso}. Com $\eta = 10^{-3}$, costuma funcionar sem ajuste fino.
 \end{itemize}
 
-\vspace{0.3cm}
-\begin{block}{\small Exemplos por parâmetro (MLP $3\times1024$)}
-\scriptsize
-\begin{tabular}{lrrr}
-& \textbf{exemplos} & \textbf{parâmetros} & \textbf{razão} \\
-CIFAR-10 & 45\,000 & 5,26\,M & 0,009 \\
-HIGGS    & 1\,000\,000 & 2,13\,M & 0,47 \\
-\end{tabular}
-\end{block}
-\end{column}
-\end{columns}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Regularização}
-\small
-Controlar a capacidade \textbf{sem mudar a arquitetura}:
-
 \vspace{0.2cm}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.32\textwidth}
-\begin{block}{L2 (\emph{weight decay})}
-\scriptsize
-Penaliza pesos grandes:
-\[ L' = L + \lambda \sum_i w_i^2 \]
-Funções mais ``suaves''.\\[0.2em]
-\texttt{weight\_decay=0.1}
-\end{block}
+\small Mesma rede (3$\times$1024): momento e Adam chegam em \key{4 épocas} aonde o SGD só chega na 10ª.
 \end{column}
-\begin{column}{0.32\textwidth}
-\begin{block}{Dropout}
-\scriptsize
-A cada passo, zera neurônios ao acaso (prob.\ $p$). Nenhum neurônio pode ser indispensável.
-
+\begin{column}{0.5\textwidth}
 \centering
-\begin{tikzpicture}[x=0.75cm,y=0.42cm, n/.style={circle,draw=Accent,fill=SoftGray,minimum size=0.25cm,inner sep=0}]
-\foreach \y in {0,...,3} \node[n] (a\y) at (0,\y) {};
-\foreach \y in {0,...,3} \node[n] (b\y) at (1,\y) {};
-\foreach \y in {1,2} \node[n] (c\y) at (2,\y) {};
-\foreach \i in {0,...,3} \foreach \j in {0,2} \draw[Accent2!70] (a\i) -- (b\j);
-\foreach \i in {0,2} \foreach \j in {1,2} \draw[Accent2!70] (b\i) -- (c\j);
-\foreach \y in {1,3} {\node[n,fill=white,draw=gray!50] at (1,\y) {}; \draw[red!70!black,thick] (1-0.15,\y-0.25) -- (1+0.15,\y+0.25) (1-0.15,\y+0.25) -- (1+0.15,\y-0.25);}
-\end{tikzpicture}
-
-\texttt{dropout=0.5}
-\end{block}
-\end{column}
-\begin{column}{0.32\textwidth}
-\begin{block}{Early stopping}
-\scriptsize
-Para quando a perda de validação não melhora por \texttt{paciencia} épocas e devolve os pesos da \textbf{melhor época}.\\[0.3em]
-Também economiza tempo.\\[0.2em]
-\texttt{paciencia=5}
-\end{block}
+\figura{width=\linewidth}{figures/otimizadores.png}
 \end{column}
 \end{columns}
-
-\takeaway{Regularizar reduz o gap. Mas melhora o teste?}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Rótulos Aleatórios}
+\begin{frame}{Taxa de Aprendizado: o Tamanho do Passo}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.55\textwidth}
-\small
-Zhang et al. (2017), \emph{Understanding deep learning requires rethinking generalization}:
-
-\begin{enumerate}
-  \item Embaralhe os rótulos do treino: nenhuma relação entre imagem e classe.
-  \item Treine a mesma rede, sem mudar nada.
-\end{enumerate}
-
-\vspace{0.2cm}
-Resultado: redes usuais (inclusive MLPs) chegam a \key{100\% de acerto no treino} do CIFAR-10 com rótulos aleatórios, e o treino demora só um pouco mais.
-
-\vspace{0.2cm}
-Na validação: acaso (10\%).
-\end{column}
 \begin{column}{0.42\textwidth}
-\begin{alertblock}{\small O paradoxo}
-\small
-A mesma rede que \textbf{decora ruído} generaliza bem com os rótulos verdadeiros.
-
-\vspace{0.2cm}
-Capacidade, sozinha, não explica a generalização.
-\end{alertblock}
-
-\vspace{0.2cm}
-\begin{block}{\small O que muda então?}
-\scriptsize
-\begin{itemize}
-  \item A \textbf{estrutura dos dados}: com rótulos verdadeiros há padrão a aprender.
-  \item O \textbf{otimizador} encontra os padrões simples antes de decorar exceções.
-  \item Questão de pesquisa ainda aberta.
-\end{itemize}
-\end{block}
-\end{column}
-\end{columns}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Prática -- Bloco 2 (40 min)}
-\begin{enumerate}
-  \item \textbf{2.1 Curvas:} MLP $3\times1024$ sem regularização, nos dois datasets.
-  \item \textbf{2.2 Regularização} (CIFAR): L2, dropout e early stopping.
-  \item \textbf{2.3 Rótulos aleatórios:} 5\,000 exemplos, rótulos verdadeiros $\times$ embaralhados.
-\end{enumerate}
-
-\vspace{0.3cm}
-\begin{block}{Questões para análise}
-\small
-\begin{itemize}
-  \item Em qual dataset o gap cresce mais? Por quê?
-  \item Qual técnica reduz mais o gap? Alguma melhora a acurácia de teste?
-  \item Reduza o HIGGS para 10\,000 exemplos: ele também passa a sofrer overfitting?
-  \item Se a rede decora ruído, o que explica que ela generalize com os rótulos verdadeiros?
-\end{itemize}
-\end{block}
-\end{frame}
-
-% =============================================================================
-\abrebloco{Bloco 3}{Treinando Redes Profundas}{Questão 4}
-% -----------------------------------------------------------------------------
-\begin{frame}[fragile]{PyTorch: do NumPy ao \emph{Autograd}}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.47\textwidth}
-\small
-Na Aula 01 escrevemos a regra da cadeia à mão. O PyTorch calcula os gradientes sozinho.
-
-\vspace{0.2cm}
-\scriptsize
-\begin{tabular}{ll}
-\toprule
-\textbf{Aula 01 (NumPy)} & \textbf{PyTorch} \\
-\midrule
-\texttt{self.forward(X)} & \texttt{modelo(X)} \\
-\texttt{self.perda(P, y)} & \texttt{F.cross\_entropy(s, y)} \\
-\texttt{self.backward(...)} & \texttt{perda.backward()} \\
-\texttt{p -= lr * grad} & \texttt{otimizador.step()} \\
-\bottomrule
-\end{tabular}
-\end{column}
-\begin{column}{0.5\textwidth}
-\begin{lstlisting}
-modelo = nn.Linear(28, 2)
-otimizador = torch.optim.SGD(modelo.parameters(), lr=0.1)
-
-for epoca in range(EPOCAS):
-    for X, y in mini_batches(X_tr, y_tr):
-        saida = modelo(X)                   # forward
-        perda = F.cross_entropy(saida, y)   # perda
-        otimizador.zero_grad()
-        perda.backward()                    # gradientes
-        otimizador.step()                   # atualização
-\end{lstlisting}
-\end{column}
-\end{columns}
-
-\takeaway{A função \texttt{treinar()} dos Blocos 1 e 2 é exatamente este laço.}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Por que Redes Profundas São Difíceis de Treinar?}
-\small
-Com $h^{(l)} = f(z^{(l)})$ e $z^{(l)} = W^{(l)} h^{(l-1)}$, a regra da cadeia dá, para a camada 1 de uma rede de $L$ camadas:
-\[
-\frac{\partial L}{\partial h^{(1)}} =
-\frac{\partial L}{\partial h^{(L)}}
-\prod_{l=2}^{L} \underbrace{\operatorname{diag}\!\big(f'(z^{(l)})\big)\, W^{(l)}}_{\text{fator da camada } l}
-\]
-
-\vspace{-0.1cm}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Fatores $< 1$: \emph{vanishing}}
-\scriptsize O gradiente encolhe exponencialmente: as primeiras camadas \textbf{não aprendem}.
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Fatores $> 1$: \emph{exploding}}
-\scriptsize O gradiente cresce exponencialmente: o treino \textbf{diverge}.
-\end{block}
-\end{column}
-\end{columns}
-
-\takeaway{Com 20 camadas, o gradiente da camada 1 é um produto de 19 fatores.}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Ativação: Sigmoide $\times$ ReLU}
 \centering
-\begin{tikzpicture}
-\begin{axis}[name=sig, width=6.6cm, height=4.6cm, xmin=-5, xmax=5, ymin=-0.05, ymax=1.1, axis lines=middle,
-  title={\small sigmoide}, tick label style={font=\tiny}, legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west, draw=none}]
-\addplot[Accent, very thick, domain=-5:5, samples=80] {1/(1+exp(-x))};
-\addlegendentry{$\sigma(z)$}
-\addplot[red!70!black, very thick, dashed, domain=-5:5, samples=80] {exp(-x)/(1+exp(-x))^2};
-\addlegendentry{$\sigma'(z) \le 0{,}25$}
-\end{axis}
-\begin{axis}[at={(sig.east)}, anchor=west, xshift=1.2cm, width=6.6cm, height=4.6cm, xmin=-3, xmax=3, ymin=-0.1, ymax=3, axis lines=middle,
-  title={\small ReLU}, tick label style={font=\tiny}, legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west, draw=none}]
-\addplot[Accent, very thick, domain=-3:3, samples=7] {max(0,x)};
-\addlegendentry{$\max(0, z)$}
-\addplot[red!70!black, very thick, dashed] coordinates {(-3,0) (0,0)};
-\addlegendentry{derivada: 0 ou 1}
-\addplot[red!70!black, very thick, dashed, forget plot] coordinates {(0,1) (3,1)};
-\end{axis}
+\begin{tikzpicture}[scale=0.75]
+\draw[->, gray] (-3.2,0) -- (3.2,0) node[right, font=\scriptsize] {peso};
+\draw[->, gray] (0,-0.2) -- (0,4.4) node[above, font=\scriptsize] {perda};
+\draw[Accent, thick, domain=-2.9:2.9, samples=50] plot (\x, {0.45*\x*\x});
+% passo pequeno
+\foreach \a/\b in {-2.6/-2.3, -2.3/-2.05, -2.05/-1.82} \draw[-Latex, Accent2, thick] (\a, {0.45*\a*\a}) -- (\b, {0.45*\b*\b});
+\node[font=\tiny, Accent2, align=center] at (-2.1,3.9) {pequena:\\devagar};
+% passo grande
+\draw[-Latex, red!70!black, thick] (1.9, {0.45*1.9*1.9}) -- (-2.2, {0.45*2.2*2.2});
+\draw[-Latex, red!70!black, thick] (-2.2, {0.45*2.2*2.2}) -- (2.7, {0.45*2.7*2.7});
+\node[font=\tiny, red!70!black, align=center] at (2.2,4.2) {grande demais:\\diverge};
 \end{tikzpicture}
+\end{column}
+\begin{column}{0.56\textwidth}
+\centering
+\figura{width=\linewidth}{figures/taxa_aprendizado.png}
+\end{column}
+\end{columns}
 
-\raggedright
 \small
 \begin{itemize}
-  \item Sigmoide: cada camada multiplica o gradiente por no máximo \key{0,25}. Em 20 camadas: $0{,}25^{19} \approx 4\times10^{-12}$.
-  \item ReLU: derivada \key{1} onde o neurônio está ativo; o gradiente passa sem encolher.
+  \item Grande demais: a perda oscila ou explode. Pequena demais: aprende, mas devagar.
+  \item É o hiperparâmetro que \key{mais vale a pena ajustar}. Aqui, $10^{-4}$ (\num{accLrMenor}) foi melhor que o valor padrão $10^{-3}$ (\num{accLrPadrao}).
 \end{itemize}
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Inicialização: Xavier e He}
-\small
-Para que o sinal não encolha nem exploda de camada em camada, a variância deve se manter:
-\[
-\operatorname{Var}(z^{(l)}) = n_{\text{entrada}} \cdot \operatorname{Var}(W) \cdot \mathbb{E}\big[(h^{(l-1)})^2\big]
-\]
-
+\begin{frame}{Tamanho do Lote}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.48\textwidth}
-\begin{block}{\small Xavier / Glorot (2010)}
-\scriptsize Para ativações simétricas (tanh):
-\[ \operatorname{Var}(W) = \frac{1}{n_{\text{entrada}}} \]
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small He et al. (2015)}
-\scriptsize A ReLU zera metade das entradas, então dobramos:
-\[ \operatorname{Var}(W) = \frac{2}{n_{\text{entrada}}} \]
-\end{block}
-\end{column}
-\end{columns}
+\small
+\begin{itemize}
+  \item Lote maior: a GPU processa mais imagens de uma vez $\Rightarrow$ cada \key{época fica mais rápida}.
+  \item Em compensação, a rede faz \key{menos ajustes} por época.
+  \item Lote pequeno: mais ajustes, mais ``ruído'' em cada passo, época mais lenta.
+\end{itemize}
 
 \vspace{0.2cm}
-\begin{itemize}
-  \item A inicialização padrão do PyTorch usa $\operatorname{Var}(W) = \frac{1}{3\,n_{\text{entrada}}}$: com ReLU, a variância do sinal \key{encolhe $\approx 6\times$ por camada}.
-  \item Já usamos He na MLP em NumPy da Aula 01 (\texttt{np.sqrt(2 / n\_entradas)}).
-\end{itemize}
+\small Aqui, lote 512: época \key{2$\times$ mais rápida} que 128 e acurácia até maior (\num{accLote512} $\times$ \num{accLote128}).
+
+\vspace{0.1cm}
+\scriptsize Valores comuns: 64 a 512. Com lote muito grande, costuma ser preciso aumentar a taxa de aprendizado.
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\scriptsize
+\IfFileExists{figures/tab_lote.tex}{\input{figures/tab_lote.tex}}{\figura{}{figures/tab_lote.tex}}
+
+\vspace{0.2cm}
+\tiny Execução de referência em CPU; numa GPU, a diferença de tempo entre os lotes é ainda maior.
+\end{column}
+\end{columns}
 \end{frame}
 
 % -----------------------------------------------------------------------------
 \begin{frame}{Batch Normalization}
-\small
-Ioffe \& Szegedy (2015): normaliza a saída linear de cada camada \key{usando o mini-batch}:
-\[
-\hat z = \frac{z - \mu_{\text{batch}}}{\sqrt{\sigma^2_{\text{batch}} + \epsilon}},
-\qquad
-\text{BN}(z) = \gamma\,\hat z + \beta
-\]
-
-\vspace{-0.1cm}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.55\textwidth}
-\begin{itemize}
-  \item Cada camada recebe entradas com \key{escala controlada}, durante todo o treino, não só na inicialização.
-  \item $\gamma$ e $\beta$ são aprendidos: a rede pode desfazer a normalização se precisar.
-  \item Permite taxas de aprendizado maiores.
-  \item No teste, usa médias acumuladas no treino.
-\end{itemize}
-\end{column}
-\begin{column}{0.42\textwidth}
-\centering
-\begin{tikzpicture}[node distance=0.35cm, b/.style={draw=Accent, fill=SoftGray, rounded corners, minimum width=2.6cm, minimum height=0.55cm, font=\scriptsize}]
-\node[b] (lin) {Linear: $z = Wh + b$};
-\node[b, below=of lin, fill=Accent!20] (bn) {BatchNorm};
-\node[b, below=of bn] (act) {ReLU};
-\draw[-Latex, Accent2] (lin) -- (bn);
-\draw[-Latex, Accent2] (bn) -- (act);
-\draw[Latex-, Accent2] (lin.north) -- ++(0,0.35) node[above, font=\scriptsize] {$h^{(l-1)}$};
-\draw[-Latex, Accent2] (act.south) -- ++(0,-0.35) node[below, font=\scriptsize] {$h^{(l)}$};
-\end{tikzpicture}
-\end{column}
-\end{columns}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Conexões Residuais}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.5\textwidth}
-\small
-He et al. (2016), ResNet: em vez de $h^{(l)} = F(h^{(l-1)})$,
-\[
-h^{(l)} = h^{(l-1)} + F\big(h^{(l-1)}\big)
-\]
-A derivada de cada bloco ganha uma \key{identidade}:
-\[
-\frac{\partial h^{(l)}}{\partial h^{(l-1)}} = I + \frac{\partial F}{\partial h^{(l-1)}}
-\]
-\begin{itemize}
-  \item O gradiente tem um \key{atalho} até as primeiras camadas.
-  \item Cada bloco só precisa aprender uma \key{correção} do que já existe.
-\end{itemize}
-\end{column}
-\begin{column}{0.46\textwidth}
-\centering
-\begin{tikzpicture}[node distance=0.35cm, b/.style={draw=Accent, fill=SoftGray, rounded corners, minimum width=2.4cm, minimum height=0.55cm, font=\scriptsize}]
-\node[font=\scriptsize] (in) {$h^{(l-1)}$};
-\node[b, below=0.5cm of in] (l1) {BN + ReLU};
-\node[b, below=of l1] (a1) {Linear};
-\node[circle, draw=Accent, thick, below=0.45cm of a1, inner sep=1pt] (soma) {$+$};
-\node[font=\scriptsize, below=0.45cm of soma] (out) {$h^{(l)}$};
-\draw[-Latex, Accent2] (in) -- (l1);
-\draw[-Latex, Accent2] (l1) -- (a1);
-\draw[-Latex, Accent2] (a1) -- (soma);
-\draw[-Latex, Accent2] (soma) -- (out);
-\draw[-Latex, red!70!black, thick] ($(in.south)+(0,-0.15)$) -- ++(1.8,0) |- (soma.east) node[pos=0.25, right, font=\scriptsize] {identidade};
-\node[draw=Accent2, dashed, rounded corners, fit=(l1) (a1), inner sep=0.12cm, label={[font=\scriptsize]left:$F$}] {};
-\end{tikzpicture}
-
-\vspace{0.15cm}
-\scriptsize Forma ``pré-ativação'' (He et al., ECCV 2016): o bloco termina numa camada linear, então o atalho soma uma correção que pode ser positiva ou negativa.
-\end{column}
-\end{columns}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Otimizadores: SGD com Momento $\times$ Adam}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.48\textwidth}
-\begin{block}{\small SGD com momento}
-\scriptsize
-\[
-v \leftarrow 0{,}9\,v + g, \qquad w \leftarrow w - \eta\,v
-\]
-Acumula a direção dos passos anteriores: atravessa ``vales'' mais rápido.\\
-Uma única taxa $\eta$ para todos os pesos.
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small Adam (Kingma \& Ba, 2015)}
-\scriptsize
-\[
-m \leftarrow \beta_1 m + (1-\beta_1)\,g, \quad
-s \leftarrow \beta_2 s + (1-\beta_2)\,g^2
-\]
-\[
-w \leftarrow w - \eta\,\frac{\hat m}{\sqrt{\hat s} + \epsilon}
-\]
-Passo \textbf{adaptado a cada peso}: pesos com gradiente pequeno andam proporcionalmente mais.
-\end{block}
-\end{column}
-\end{columns}
-
-\takeaway{Adam ($\eta = 10^{-3}$) costuma funcionar sem ajuste fino. Por isso é o padrão dos Blocos 1 e 2.}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{Prática -- Bloco 3 (45 min): a Escada}
 \small
-MLP de \textbf{20 camadas} $\times$ 256 neurônios, nos dois datasets. Uma ferramenta por vez, mantendo as anteriores:
+Ioffe \& Szegedy (2015): depois de cada camada linear, \key{padroniza} a saída usando o lote (média 0, desvio 1) e deixa a rede reajustar a escala.
+
+\vspace{0.2cm}
+\begin{itemize}
+  \item O sinal não encolhe nem explode ao atravessar as camadas.
+  \item A MLP de 10 camadas volta a aprender: \key{\num{accProfunda}} $\rightarrow$ \key{\num{accProfundaBN}}.
+  \item Costuma acelerar o treino: na MLP 3$\times$1024 com Adam, \num{accMlpOrig} $\rightarrow$ \num{accMlpBN} nas mesmas 10 épocas.
+\end{itemize}
 
 \vspace{0.2cm}
 \centering
-\begin{tabular}{clll}
+\begin{tikzpicture}[node distance=0.25cm, b/.style={draw=Accent, fill=SoftGray, rounded corners, minimum height=0.5cm, font=\scriptsize}]
+\node[b] (l) {Linear};
+\node[b, right=of l, fill=Accent!20] (bn) {BatchNorm};
+\node[b, right=of bn] (r) {ReLU};
+\draw[-Latex, Accent2] (l) -- (bn); \draw[-Latex, Accent2] (bn) -- (r);
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.5\textwidth}
+\centering
+\figura{width=\linewidth}{figures/gradiente_bn.png}
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Overfitting: Quando a Rede Decora}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.58\textwidth}
+\centering
+\figura{width=\linewidth}{figures/overfitting.png}
+\end{column}
+\begin{column}{0.4\textwidth}
+\small
+MLP 3$\times$1024 com Adam, 30 épocas:
+\begin{itemize}
+  \item treino: \key{\num{treinoLongo}} de acerto;
+  \item validação: melhor de \key{\num{valLongo}}, na época \num{epMelhorLongo};
+  \item a \key{perda de validação volta a subir}.
+\end{itemize}
+
+\vspace{0.2cm}
+A rede está \key{decorando} as imagens de treino, em vez de aprender o que vale para imagens novas.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Remédios contra o Overfitting}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Early stopping}
+\scriptsize Acompanha a validação e \textbf{para} quando ela não melhora por algumas épocas (a \emph{paciência}); volta aos pesos da melhor época. Também economiza tempo.
+\end{block}
+\begin{block}{\small Dropout}
+\scriptsize A cada lote, \textbf{desliga} uma fração aleatória dos neurônios. A rede não pode depender de um caminho específico. No teste, todos voltam.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{\small Weight decay (L2)}
+\scriptsize Puxa os pesos um pouco para zero a cada passo: função mais ``suave'', menos capaz de decorar detalhes. No PyTorch: \texttt{AdamW(weight\_decay=...)}.
+\end{block}
+\begin{block}{\small Aumento de dados}
+\scriptsize Mexe nos \textbf{dados}: a cada lote, as imagens são espelhadas e deslocadas. Um cavalo espelhado continua sendo um cavalo.
+\end{block}
+\end{column}
+\end{columns}
+
+\vspace{0.2cm}
+\centering
+\figura{width=0.62\linewidth}{figures/aumento.png}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Remédios: o Resultado}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.55\textwidth}
+\centering
+\figura{width=\linewidth}{figures/remedios.png}
+\end{column}
+\begin{column}{0.43\textwidth}
+\centering
+\scriptsize
+\IfFileExists{figures/tab_remedios.tex}{\resizebox{\linewidth}{!}{\input{figures/tab_remedios.tex}}}{\figura{}{figures/tab_remedios.tex}}
+
+\vspace{0.3cm}
+\raggedright
+\small
+\begin{itemize}
+  \item Os remédios \key{controlam a decoreba}: a perda de validação para de subir.
+  \item Mas a validação \key{sobe pouco}: de \num{valLongo} para \num{accMelhorMlp}, com tudo junto (+ BatchNorm).
+\end{itemize}
+\end{column}
+\end{columns}
+
+\takeaway{O limite da MLP não é só overfitting.}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{O Teto da MLP: Pixels Embaralhados}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.5\textwidth}
+\centering
+\figura{width=\linewidth}{figures/embaralhadas.png}
+\end{column}
+\begin{column}{0.47\textwidth}
+\small
+Uma permutação aleatória dos 3072 números, \textbf{a mesma} para todas as imagens. Para nós, as imagens viram ruído.
+
+\vspace{0.2cm}
+\centering
+\begin{tabular}{lr}
 \toprule
-\textbf{Passo} & \textbf{Configuração} & \textbf{Problema atacado} & \textbf{Parâmetro} \\
+MLP 3$\times$1024 (Adam) & \textbf{validação} \\
 \midrule
-0 & sigmoide + init. padrão + SGD & -- (``à moda antiga'') & \\
-1 & + ReLU & derivada da ativação & \texttt{ativacao="relu"} \\
-2 & + He & escala na inicialização & \texttt{inicializacao="he"} \\
-3 & + BatchNorm & escala durante o treino & \texttt{batchnorm=True} \\
-4 & + residual & caminho do gradiente & \texttt{residual=True} \\
-5 & + Adam & passo por peso & \texttt{otimizador="adam"} \\
+pixels originais & \num{accMlpOrig} \\
+pixels embaralhados & \num{accMlpEmb} \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2cm}
+\raggedright
+Para a MLP, \key{nada muda}: ela nunca usou a vizinhança dos pixels.
+\end{column}
+\end{columns}
+
+\takeaway{Em imagens, o que importa é \textbf{local} e aparece em \textbf{qualquer posição}.}
+\end{frame}
+
+% =============================================================================
+\abrebloco{Parte 2}{CNN: Kernels Aprendidos}{Do filtro escolhido à mão ao filtro aprendido no treino}
+% -----------------------------------------------------------------------------
+\begin{frame}{Kernels que Vocês Já Conhecem}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.44\textwidth}
+\centering
+\begin{tikzpicture}[x=0.5cm, y=0.5cm]
+\foreach \x in {0,...,5} \foreach \y in {0,...,5} \draw[gray!50, fill=SoftGray] (\x,\y) rectangle ++(1,1);
+\fill[Accent!30] (1,2) rectangle ++(3,3);
+\draw[Accent, very thick] (1,2) rectangle ++(3,3);
+\node[font=\tiny] at (3,-0.6) {imagem};
+\begin{scope}[xshift=4.2cm]
+\foreach \x in {0,...,3} \foreach \y in {0,...,3} \draw[gray!50, fill=SoftGray] (\x,\y) rectangle ++(1,1);
+\fill[Accent!70] (1,2) rectangle ++(1,1);
+\node[font=\tiny] at (2,-0.6) {saída};
+\end{scope}
+\draw[-Latex, Accent, thick] (4,4.6) to[out=25,in=155] (9.9,3.0);
+\node[font=\tiny, Accent] at (8.4,5.5) {soma ponderada};
+\end{tikzpicture}
+
+\vspace{0.3cm}
+\scriptsize
+\begin{tabular}{cc}
+média 3$\times$3 & Sobel $x$ \\[0.1cm]
+$\frac{1}{9}\begin{bmatrix} 1 & 1 & 1\\ 1 & 1 & 1\\ 1 & 1 & 1\end{bmatrix}$ &
+$\begin{bmatrix} -1 & 0 & 1\\ -2 & 0 & 2\\ -1 & 0 & 1\end{bmatrix}$
+\end{tabular}
+\end{column}
+\begin{column}{0.54\textwidth}
+\small
+Em Visão Computacional: um \key{kernel} desliza pela imagem; cada pixel da saída é a soma ponderada da vizinhança.
+
+\vspace{0.2cm}
+\centering
+\figura{width=\linewidth}{figures/filtros.png}
+
+\raggedright
+\vspace{0.1cm}
+Os pesos foram escolhidos \key{à mão}, por quem sabia o que queria detectar.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}[fragile]{A Camada Convolucional: o Kernel Vira Peso}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.52\textwidth}
+\begin{lstlisting}
+conv = nn.Conv2d(in_channels=1, out_channels=2,
+                 kernel_size=3, padding=1)
+# pesos: (2, 1, 3, 3) -> 2 kernels 3x3
+
+with torch.no_grad():                # à mão:
+    conv.weight[0, 0] = sobel_x
+    conv.weight[1, 0] = sobel_y
+saida = conv(imagem)   # o mesmo filtro de Visão
+\end{lstlisting}
+\end{column}
+\begin{column}{0.44\textwidth}
+\small
+\begin{itemize}
+  \item \texttt{nn.Conv2d} faz \key{exatamente} a filtragem de Visão Computacional.
+  \item Numa CNN, ninguém escolhe os números: eles começam \key{aleatórios} e o treino (\texttt{backward} + \texttt{step}) descobre quais filtros ajudam a acertar as classes.
+  \item Cada camada tem \key{vários} kernels: cada um gera um \key{mapa de características}.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\takeaway{Na MLP o peso liga um pixel a um neurônio. Na CNN, o peso é um número do kernel.}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Por que a Convolução Funciona Melhor em Imagens}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{\small 1. Localidade}
+\scriptsize Cada kernel olha só uma vizinhança pequena (3$\times$3, 5$\times$5): bordas, cantos, manchas de cor.
+\end{block}
+\begin{block}{\small 2. Compartilhamento de pesos}
+\scriptsize O \textbf{mesmo} kernel desliza pela imagem inteira. Um detector de borda aprendido num canto serve para qualquer posição.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\footnotesize
+\begin{tabular}{lr}
+\toprule
+\textbf{Camada} & \textbf{Parâmetros} \\
+\midrule
+\texttt{Conv2d(3, 32, 3)} & 896 \\
+\texttt{Linear} com a mesma saída & 100\,696\,064 \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.1cm}
+\scriptsize Saída das duas: 32 mapas de 32$\times$32.
+
+\vspace{0.3cm}
+\raggedright
+\small Mais de \key{100 mil vezes} menos parâmetros para produzir uma saída do mesmo tamanho.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Pooling e a Primeira CNN}
+\centering
+\begin{tikzpicture}[b/.style={draw=Accent, fill=SoftGray, rounded corners, minimum height=1.1cm, align=center, font=\scriptsize, inner sep=3pt},
+                    p/.style={draw=Accent2, fill=Accent2!15, rounded corners, minimum height=1.1cm, align=center, font=\scriptsize, inner sep=3pt}]
+\node[font=\scriptsize, align=center] (in) {imagem\\$3{\times}32{\times}32$};
+\node[b, right=0.3cm of in] (c1) {Conv 5$\times$5\\32 kernels\\+ ReLU};
+\node[p, right=0.2cm of c1] (p1) {MaxPool\\2$\times$2\\$32{\times}16{\times}16$};
+\node[b, right=0.3cm of p1] (c2) {Conv 3$\times$3\\64 kernels\\+ ReLU};
+\node[p, right=0.2cm of c2] (p2) {MaxPool\\2$\times$2\\$64{\times}8{\times}8$};
+\node[b, right=0.3cm of p2] (f) {Flatten\\4096};
+\node[b, right=0.2cm of f] (l) {Linear 256\\+ ReLU};
+\node[b, right=0.2cm of l] (o) {Linear\\10};
+\foreach \a/\b in {in/c1, c1/p1, p1/c2, c2/p2, p2/f, f/l, l/o} \draw[-Latex, Accent2] (\a) -- (\b);
+\end{tikzpicture}
+
+\vspace{0.5cm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\textbf{Max pooling 2$\times$2:} fica com o maior valor de cada bloco 2$\times$2.
+\begin{itemize}
+  \item O mapa encolhe pela metade em cada direção: rede mais leve.
+  \item A camada seguinte passa a enxergar uma região \key{maior} da imagem original.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\textbf{A ideia geral:}
+\begin{itemize}
+  \item As convoluções \key{extraem} características (bordas $\rightarrow$ texturas $\rightarrow$ partes).
+  \item As camadas lineares do final \key{classificam}, como a MLP, mas sobre características e não sobre pixels.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{CNN $\times$ MLP}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.58\textwidth}
+\centering
+\figura{width=\linewidth}{figures/cnn_mlp.png}
+\end{column}
+\begin{column}{0.4\textwidth}
+\small
+Mesmo otimizador (Adam), mesmas 10 épocas:
+\begin{itemize}
+  \item MLP 3$\times$1024: \num{accMlpOrig}, com \num{parMlp} parâmetros.
+  \item CNN simples: \key{\num{accCnn}}, com \num{parCnn} parâmetros.
+\end{itemize}
+
+\vspace{0.2cm}
+A CNN também começa a \key{decorar}. Tudo da Parte 1 vale aqui: BatchNorm, dropout, aumento de dados, early stopping.
+
+\vspace{0.1cm}
+Com essas ferramentas e mais um bloco convolucional: \key{\num{accCnnMais}}, com só \num{parCnnMais} parâmetros.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{O que a CNN Aprendeu?}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.45\textwidth}
+\centering
+\textbf{\small Os 32 kernels 5$\times$5 da 1ª camada}
+
+\vspace{0.1cm}
+\figura{width=0.95\linewidth}{figures/kernels_aprendidos.png}
+\end{column}
+\begin{column}{0.52\textwidth}
+\small
+\begin{itemize}
+  \item Ninguém programou esses filtros: começaram aleatórios.
+  \item Em cinza (média dos canais): branco = peso positivo, preto = negativo. Vários lembram o \key{Sobel}: faixas claras e escuras em várias orientações, ou seja, \key{detectores de borda}.
+\end{itemize}
+
+\vspace{0.2cm}
+\centering
+\figura{width=\linewidth}{figures/mapas.png}
+
+\raggedright
+\scriptsize Cada kernel gera um \key{mapa}: onde, na imagem, aquele padrão aparece.
+\end{column}
+\end{columns}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Pixels Embaralhados: MLP $\times$ CNN}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{validação} & \textbf{originais} & \textbf{embaralhados} \\
+\midrule
+MLP 3$\times$1024 & \num{accMlpOrig} & \num{accMlpEmb} \\
+CNN simples & \num{accCnn} & \num{accCnnEmb} \\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.46\textwidth}
+\small
+\begin{itemize}
+  \item A MLP não percebe a diferença.
+  \item A CNN \key{perde muito}: ela depende da vizinhança dos pixels.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.5cm}
+\takeaway{Isso é uma boa notícia: a CNN usa a estrutura espacial que a MLP joga fora.}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Placar Final}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.6\textwidth}
+\scriptsize
+\IfFileExists{figures/tab_placar.tex}{\resizebox{\linewidth}{!}{\input{figures/tab_placar.tex}}}{\figura{}{figures/tab_placar.tex}}
+\end{column}
+\begin{column}{0.37\textwidth}
+\small
+Teste, medido \textbf{uma única vez}:
+
+\vspace{0.2cm}
+\begin{tabular}{lr}
+\toprule
+melhor MLP & \num{testeMlp} \\
+melhor CNN & \key{\num{testeCnn}} \\
 \bottomrule
 \end{tabular}
 
 \vspace{0.3cm}
-\raggedright
-\begin{block}{Questões para análise}
-\scriptsize
-\begin{itemize}
-  \item A ReLU sozinha resolve? Por que não? (Olhe o gráfico de gradientes por camada.)
-  \item Qual passo dá o maior salto na acurácia?
-  \item Com tudo, a rede de 20 camadas supera as redes rasas do Bloco 1?
-\end{itemize}
-\end{block}
-\end{frame}
-
-% =============================================================================
-\abrebloco{Fechamento}{O Teto da MLP}{Questões 2 e 6}
-% -----------------------------------------------------------------------------
-\begin{frame}{Placar Final (execução de referência)}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\textbf{CIFAR-10} \scriptsize(45\,000 imagens de treino)
-
-\vspace{0.1cm}
-\scriptsize
-\IfFileExists{figures/placar_cifar.tex}{\resizebox{\linewidth}{!}{\input{figures/placar_cifar.tex}}}{\figura{}{figures/placar_cifar.tex}}
-\end{column}
-\begin{column}{0.48\textwidth}
-\textbf{HIGGS} \scriptsize(1\,000\,000 de eventos de treino)
-
-\vspace{0.1cm}
-\scriptsize
-\IfFileExists{figures/placar_higgs.tex}{\resizebox{\linewidth}{!}{\input{figures/placar_higgs.tex}}}{\figura{}{figures/placar_higgs.tex}}
+\scriptsize Execução de referência em CPU, por isso os tempos são altos; no Colab com GPU são bem menores. Os números da turma variam com a semente e o hardware.
 \end{column}
 \end{columns}
-
-\vspace{0.3cm}
-\scriptsize Execução de referência em CPU (4 núcleos), por isso os tempos são altos; no Colab com GPU são bem menores.
-Os números da turma variam com a semente e o hardware.
 \end{frame}
 
 % -----------------------------------------------------------------------------
-\begin{frame}{Mesmo Orçamento: a Profundidade Ajudou?}
+\begin{frame}{Resumo: Problemas e Soluções}
 \centering
-\figura{width=0.95\linewidth}{figures/largura_profundidade.png}
-
-\raggedright
 \small
-\begin{itemize}
-  \item \textbf{CIFAR-10:} de 1 a 8 camadas, tudo entre 51\% e 53\%. Quase todos os parâmetros estão na 1ª camada (3072 pesos por neurônio).
-  \item \textbf{HIGGS:} com os mesmos 200 mil parâmetros, a AUC sobe de 0,818 para 0,837. Aqui a \key{composição} rende.
-\end{itemize}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{A Escada: Rede de 20 Camadas}
-\centering
-\figura{width=0.95\linewidth}{figures/escada.png}
-
-\raggedright
-\small
-\begin{itemize}
-  \item Sigmoide e ReLU com a inicialização padrão ficam no \key{acaso}: o gradiente chega à 1ª camada com $10^{-17}$ e $10^{-8}$.
-  \item \key{He} dá o maior salto. A BN sozinha não ajudou com SGD e $\eta=0{,}01$; com $\eta=0{,}1$, é ela que segura o treino (CIFAR: 39\% sem BN $\times$ 49\% com BN).
-  \item Com tudo: 55\% no CIFAR, pouco acima das redes rasas. \key{Treinar} não é \key{generalizar}.
-\end{itemize}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{HIGGS: Brutas $\times$ Manuais $\times$ Todas}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.52\textwidth}
-\centering
-\figura{width=\linewidth}{figures/higgs_features.png}
-\end{column}
-\begin{column}{0.46\textwidth}
-\centering
-\figura{width=\linewidth}{figures/higgs_escala.png}
-\end{column}
-\end{columns}
-
-\small
-\begin{itemize}
-  \item A logística depende das \key{variáveis manuais}.
-  \item Com as brutas, a \key{MLP profunda} supera o XGBoost: a profundidade extrai mais das medidas cruas.
-  \item A distância até ``todas'' \key{diminui com mais dados}; com cerca de 10 milhões de eventos, Baldi et al.\ praticamente a eliminaram.
-\end{itemize}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{O que a Rede Aprendeu? Sonda Linear}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\small
-Alain \& Bengio (2016): congele a rede e treine \key{só um classificador linear} sobre a representação de cada camada.
-
-\begin{itemize}
-  \item Sonda acerta muito $\Rightarrow$ a camada deixou as classes \key{linearmente separáveis}.
-  \item No HIGGS, a sonda também tenta prever cada \key{massa dos físicos} ($R^2$) a partir de uma rede treinada \textbf{só com as brutas}.
-\end{itemize}
-\end{column}
-\begin{column}{0.48\textwidth}
-\centering
-\begin{tikzpicture}[x=1.05cm, b/.style={draw=Accent, fill=SoftGray, minimum width=0.6cm, minimum height=1.6cm, font=\scriptsize}]
-\node[font=\scriptsize] (x) at (0,0) {$x$};
-\foreach \i in {1,...,4} \node[b] (c\i) at (\i,0) {$h^{(\i)}$};
-\node[font=\scriptsize] (y) at (5.1,0) {$\hat y$};
-\draw[-Latex, Accent2] (x) -- (c1);
-\foreach \i [evaluate=\i as \j using int(\i+1)] in {1,2,3} \draw[-Latex, Accent2] (c\i) -- (c\j);
-\draw[-Latex, Accent2] (c4) -- (y);
-\node[draw=red!70!black, fill=red!10, rounded corners, font=\scriptsize, below=0.7cm of c2] (s) {sonda linear};
-\draw[-Latex, red!70!black, thick] (c2.south) -- (s);
-\node[font=\scriptsize, above=0.15cm of c2.north east, text=Accent2] {congelada};
-\end{tikzpicture}
-\end{column}
-\end{columns}
-
-\vspace{0.2cm}
-\centering
-\figura{width=0.9\linewidth}{figures/sondas.png}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{O que as Sondas Mostram}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small CIFAR-10 (20 camadas, caixa completa)}
-\small
-\begin{itemize}
-  \item Pixels: 29\%. Depois da \key{1ª camada}: 51\%.
-  \item As 19 camadas seguintes acrescentam uns \key{4 pontos}.
-  \item A profundidade quase não reorganiza a imagem.
-\end{itemize}
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small HIGGS (rede treinada só com as brutas)}
-\small
-\begin{itemize}
-  \item A sonda melhora \key{a cada camada} (56\% $\rightarrow$ 70\%).
-  \item As massas que mais separam sinal de ruído ($m_{bb}$, $m_{wbb}$, $m_{wwbb}$) aparecem nas camadas do meio: $R^2$ de $\sim$0,35 para $\sim$0,55.
-  \item As pouco úteis ($m_{lv}$, $m_{jlv}$) quase não aparecem.
-\end{itemize}
-\end{block}
-\end{column}
-\end{columns}
-
-\vspace{0.3cm}
-\takeaway{A rede reconstrói \textbf{parte} das variáveis dos físicos, justamente as que ajudam na tarefa.}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{CIFAR-10: Pixels Embaralhados}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\centering
-\figura{width=\linewidth}{figures/pixels_embaralhados.png}
-\end{column}
-\begin{column}{0.48\textwidth}
-\small
-Uma permutação fixa dos 3072 pixels, igual para todas as imagens:
-\begin{itemize}
-  \item Para nós, as imagens viram ruído.
-  \item Para a MLP, \key{nada muda}: ela aprende o mesmo.
-\end{itemize}
-
-\vspace{0.2cm}
-\begin{alertblock}{\small Onde está o teto}
-\small A MLP descarta a estrutura espacial na entrada: cada neurônio da 1ª camada olha os 3072 pixels sem saber quais são \textbf{vizinhos}.
-\end{alertblock}
-\end{column}
-\end{columns}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{4.4cm}}
+\toprule
+\textbf{Problema} & \textbf{Sintoma} & \textbf{Ferramenta} \\
+\midrule
+rede profunda não aprende & acurácia parada no chute; gradiente some nas primeiras camadas & BatchNorm \\
+treino lento & perda caindo devagar & Adam / momento, taxa de aprendizado, lote maior na GPU \\
+overfitting & treino sobe, validação para; perda de validação sobe & early stopping, dropout, weight decay, aumento de dados \\
+teto da MLP em imagens & não usa a vizinhança dos pixels & \key{CNN}: kernels pequenos, compartilhados e aprendidos \\
+\bottomrule
+\end{tabular}
 \end{frame}
 
 % -----------------------------------------------------------------------------
 \begin{frame}{Para Refletir}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\begin{block}{\small HIGGS}
-\small
-Os físicos sabiam \textbf{quais combinações} das medidas importavam e as calcularam à mão.
-A MLP profunda reconstrói parte delas sozinha, justamente as que mais separam sinal de ruído: a profundidade faz parte do papel do \key{especialista}.
-\end{block}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{\small CIFAR-10}
-\small
-Em imagens, as combinações que importam são \key{locais} (bordas, texturas, partes) e \key{se repetem} em qualquer posição.
-A MLP precisa reaprender o mesmo detector para cada posição, com pesos diferentes.
-\end{block}
-\end{column}
-\end{columns}
-
-\vspace{0.4cm}
-\centering
-\begin{tabular}{lcc}
-\toprule
-& \textbf{CIFAR-10} & \textbf{HIGGS} \\
-\midrule
-Tipo de dado & imagem (espacial) & tabular \\
-O que a profundidade fez & pouco ($\sim$52\% com 1 a 8 camadas) & ajudou (AUC 0,818 $\rightarrow$ 0,837) \\
-Onde está o limite & na forma de olhar a imagem & nos dados e no treino \\
-\bottomrule
-\end{tabular}
-\end{frame}
-
-% -----------------------------------------------------------------------------
-\begin{frame}{E se a Rede Aprendesse \emph{Kernels}?}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.5\textwidth}
-\centering
-\begin{tikzpicture}[scale=0.42]
-\foreach \x in {0,...,6} \foreach \y in {0,...,6} \draw[gray!50, fill=SoftGray] (\x,\y) rectangle ++(1,1);
-\fill[Accent!35] (1,3) rectangle ++(3,3);
-\draw[Accent, very thick] (1,3) rectangle ++(3,3);
-\node[font=\scriptsize] at (3.5,-0.7) {imagem};
-\begin{scope}[xshift=10cm, yshift=1cm]
-\foreach \x in {0,...,4} \foreach \y in {0,...,4} \draw[gray!50, fill=SoftGray] (\x,\y) rectangle ++(1,1);
-\fill[Accent!60] (1,3) rectangle ++(1,1);
-\node[font=\scriptsize] at (2.5,-1.7) {mapa de características};
-\end{scope}
-\draw[-Latex, Accent, thick] (4,4.5) to[out=20,in=160] (11,4.5);
-\node[font=\scriptsize, text=Accent] at (7.5,8.0) {kernel $3\times3$: 9 pesos};
-\end{tikzpicture}
-\end{column}
-\begin{column}{0.46\textwidth}
-\small
-\begin{itemize}
-  \item Um \key{filtro pequeno}, com poucos pesos, olha só uma vizinhança.
-  \item O \key{mesmo filtro} desliza por toda a imagem: um detector de borda serve para qualquer posição.
-  \item Camadas empilhadas compõem bordas $\rightarrow$ texturas $\rightarrow$ partes $\rightarrow$ objetos.
-\end{itemize}
-\end{column}
-\end{columns}
-
-\vspace{0.4cm}
-\takeaway{Aula 03: convoluções e aprendizado de características}
+\begin{enumerate}
+  \item Os kernels da 1ª camada da CNN lembram os filtros de Visão Computacional. O que vocês esperam que as camadas \key{seguintes} aprendam?
+  \item A CNN acertou mais com menos parâmetros. Por que ``mais parâmetros'' não significa ``rede melhor''?
+  \item Nos seus problemas, os dados têm \key{estrutura de vizinhança} (imagem, sinal, texto, série temporal) ou são uma tabela? Qual tipo de rede faz sentido em cada caso?
+\end{enumerate}
 \end{frame}
 
 % -----------------------------------------------------------------------------
 \begin{frame}{Referências}
 \scriptsize
 \begin{itemize}
-  \item Alain, G.; Bengio, Y. Understanding intermediate layers using linear classifier probes. arXiv:1610.01644, 2016.
-  \item Baldi, P.; Sadowski, P.; Whiteson, D. Searching for exotic particles in high-energy physics with deep learning. \emph{Nature Communications}, 5, 4308, 2014.
-  \item Chen, T.; Guestrin, C. XGBoost: a scalable tree boosting system. KDD, 2016.
-  \item Cybenko, G. Approximation by superpositions of a sigmoidal function. \emph{Math.\ of Control, Signals and Systems}, 1989.
-  \item Glorot, X.; Bengio, Y. Understanding the difficulty of training deep feedforward neural networks. AISTATS, 2010.
-  \item He, K.; Zhang, X.; Ren, S.; Sun, J. Delving deep into rectifiers. ICCV, 2015.
-  \item He, K.; Zhang, X.; Ren, S.; Sun, J. Deep residual learning for image recognition. CVPR, 2016.
-  \item He, K.; Zhang, X.; Ren, S.; Sun, J. Identity mappings in deep residual networks. ECCV, 2016.
-  \item Hornik, K. Approximation capabilities of multilayer feedforward networks. \emph{Neural Networks}, 1991.
-  \item Ioffe, S.; Szegedy, C. Batch normalization. ICML, 2015.
+  \item Goodfellow, I.; Bengio, Y.; Courville, A. \emph{Deep Learning}. MIT Press, 2016. Caps. 6 a 9. \texttt{deeplearningbook.org}
+  \item Ioffe, S.; Szegedy, C. Batch normalization: accelerating deep network training by reducing internal covariate shift. ICML, 2015.
   \item Kingma, D.; Ba, J. Adam: a method for stochastic optimization. ICLR, 2015.
-  \item Krizhevsky, A. Learning multiple layers of features from tiny images. Tech.\ report, 2009.
+  \item Krizhevsky, A. Learning multiple layers of features from tiny images. Tech.\ report, Univ.\ of Toronto, 2009.
+  \item LeCun, Y.; Bottou, L.; Bengio, Y.; Haffner, P. Gradient-based learning applied to document recognition. \emph{Proc.\ IEEE}, 1998.
+  \item Loshchilov, I.; Hutter, F. Decoupled weight decay regularization (AdamW). ICLR, 2019.
   \item Srivastava, N. et al. Dropout: a simple way to prevent neural networks from overfitting. JMLR, 2014.
-  \item Telgarsky, M. Benefits of depth in neural networks. COLT, 2016.
-  \item Zhang, C.; Bengio, S.; Hardt, M.; Recht, B.; Vinyals, O. Understanding deep learning requires rethinking generalization. ICLR, 2017.
+  \item Zeiler, M.; Fergus, R. Visualizing and understanding convolutional networks. ECCV, 2014.
+  \item Documentação do PyTorch: \texttt{pytorch.org/tutorials}
 \end{itemize}
 \end{frame}
 

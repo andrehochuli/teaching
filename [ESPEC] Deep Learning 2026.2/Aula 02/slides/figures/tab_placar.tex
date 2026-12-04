@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{modelo} & \textbf{parâmetros} & \textbf{treino} & \textbf{validação} & \textbf{tempo (s)} \\
+\midrule
+logística & 30\,730 & 42{,}6\% & 39{,}6\% & 3 \\
+MLP 1$\times$256 & 789\,258 & 55{,}0\% & 50{,}9\% & 6 \\
+MLP 3$\times$1024 (SGD) & 5\,256\,202 & 53{,}7\% & 50{,}4\% & 32 \\
+MLP 3$\times$1024 (Adam) & 5\,256\,202 & 71{,}7\% & 53{,}1\% & 65 \\
+MLP 3$\times$1024 + BN & 5\,262\,346 & 76{,}5\% & 56{,}2\% & 48 \\
+MLP: tudo junto & 5\,262\,346 & 54{,}0\% & 58{,}4\% & 186 \\
+CNN simples & 1\,072\,330 & 97{,}0\% & 72{,}1\% & 100 \\
+CNN + BN + dropout + aumento & 622\,346 & 77{,}3\% & 79{,}8\% & 383 \\
+\bottomrule
+\end{tabular}

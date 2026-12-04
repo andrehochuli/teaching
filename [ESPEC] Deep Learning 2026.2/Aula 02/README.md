@@ -1,36 +1,42 @@
-# Aula 02 – Redes Profundas: Profundidade, Capacidade e Treinamento
+# Aula 02 – Treinando Redes Neurais: da MLP à CNN
 
-[![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/andrehochuli/teaching/blob/main/%5BESPEC%5D%20Deep%20Learning%202026.2/Aula%2002/Aula_02_Redes_Profundas.ipynb)
+[![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/andrehochuli/teaching/blob/main/%5BESPEC%5D%20Deep%20Learning%202026.2/Aula%2002/Aula_02_MLP_e_CNN.ipynb)
 
 ## Plano da aula
 
-Toda análise da Aula 2 roda em CIFAR-10 e HIGGS lado a lado, e kernels, convoluções e aprendizado de características vão para a Aula 3. Com o tempo redistribuído, a Aula 2 fica assim:
+Uma aula prática, com um só problema do começo ao fim: classificar as imagens do CIFAR-10. O foco está nos **problemas e nas soluções**, com teoria leve.
 
-**Abertura (10 min):** as 6 questões. Apresentar os dois casos: CIFAR-10 (dado bruto, 3072-D) e HIGGS (tabular, 28-D), e o placar de acurácia, parâmetros e tempo que vai sendo preenchido ao longo da aula.
+**Parte 1 – MLP com o CIFAR em vetor.** Ir crescendo a rede e, a cada passo, analisar o que ajuda a treinar em menos tempo ou a evitar overfitting: otimizadores, taxa de aprendizado, tamanho do lote, BatchNorm, early stopping, dropout, weight decay e aumento de dados. Termina no teto da MLP: com os pixels embaralhados, ela aprende o mesmo, porque nunca usou a vizinhança.
 
-**Bloco 1 – Profundidade × largura (teoria 25 + prática 45 min):** baseline (logística e XGBoost no HIGGS), seguido de MLPs larga × profunda com o mesmo orçamento de parâmetros. No HIGGS, as features brutas × as manuais.
+**Parte 2 – CNN (última hora).** Os kernels de filtro que os alunos já viram em Visão Computacional (média, Gaussiano, Sobel) viram **pesos aprendidos durante o treino**. Primeira CNN, as ferramentas da Parte 1 aplicadas a ela e a visualização dos kernels aprendidos.
 
-**Bloco 2 – Capacidade e generalização (teoria 25 + prática 40 min):** curvas de treino e validação, overfitting (mais forte no CIFAR), regularização e o experimento de rótulos aleatórios.
+## Roteiro
 
-**Bloco 3 – Treinando redes profundas (teoria 25 + prática 45 min):** PyTorch, a MLP de 20 camadas e a caixa de ferramentas (ReLU, He, BN, residual, Adam), aplicadas aos dois datasets.
-
-**Fechamento – O teto da MLP (25 min):** placar final. No HIGGS, a profundidade aprendeu as features dos físicos. No CIFAR, a MLP travou em ~60% mesmo com tudo. Linear probe nas camadas mostra o que a rede aprendeu e onde ela falha. Então vem o "Para refletir" e o gancho: "E se a rede aprendesse kernels?", que abre a Aula 3.
+| Notebook | Slides | Conteúdo |
+|---|---|---|
+| 0–2 | 1–6 | CIFAR-10, a imagem como vetor, PyTorch em 5 minutos, o placar |
+| 3–4 | 7–9 | regressão logística; crescendo a rede (largura e profundidade); rede profunda demais |
+| 5 | 10–13 | otimizadores, taxa de aprendizado, tamanho do lote, BatchNorm |
+| 6 | 14–16 | overfitting; early stopping, dropout, weight decay, aumento de dados |
+| 7 | 17 | o teto da MLP: pixels embaralhados |
+| 8–9 | 18–22 | kernels de Visão Computacional; `nn.Conv2d`; localidade e compartilhamento de pesos; pooling |
+| 10–13 | 23–25 | primeira CNN; CNN com as ferramentas da Parte 1; kernels e mapas aprendidos; pixels embaralhados na CNN |
+| 14–15 | 26–28 | placar final (teste), resumo e "Para refletir" |
 
 ## Arquivos
 
 | Arquivo | Conteúdo |
 |---|---|
-| `Aula_02_Redes_Profundas.ipynb` | notebook da prática (Colab com GPU T4) |
+| `Aula_02_MLP_e_CNN.ipynb` | notebook da prática, todo em PyTorch (Colab com GPU T4) |
 | `slides/aula02.tex` | slides em Beamer, no padrão do template |
 | `slides/aula02.pdf` | slides compilados |
-| `slides/figures/` | figuras e tabelas de resultados usadas nos slides |
+| `slides/figures/` | figuras e tabelas usadas nos slides (resultados de uma execução de referência) |
 
 ## Como executar o notebook
 
-- **Colab:** *Ambiente de execução → Alterar o tipo de ambiente de execução → GPU T4*. Sem GPU, o notebook usa automaticamente versões menores dos experimentos.
-- **CIFAR-10:** baixado do site oficial na primeira execução (~170 MB).
-- **HIGGS:** o arquivo completo da UCI tem 11 milhões de linhas (2,6 GB). O notebook lê o `.gz` em fluxo e para nas primeiras 1,2 milhão de linhas (~300 MB baixados), guardando um cache local (`higgs_1200000.npz`).
-- Dependências: PyTorch, scikit-learn, XGBoost, pandas e matplotlib (todas já vêm no Colab).
+- **Colab:** *Ambiente de execução → Alterar o tipo de ambiente de execução → T4 GPU*. O CIFAR-10 (~170 MB) é baixado na primeira execução e fica inteiro na memória da GPU, então cada época leva poucos segundos.
+- **Sem GPU:** reduza `N_TREINO` na seção 1 (por exemplo, `10_000`).
+- O código não é parametrizado de propósito: cada célula escreve a rede com `nn.Sequential`, e a ideia é ir trocando camadas, otimizador e hiperparâmetros na própria célula.
 
 ## Compilar os slides
 
@@ -38,4 +44,4 @@ Toda análise da Aula 2 roda em CIFAR-10 e HIGGS lado a lado, e kernels, convolu
 cd slides && latexmk -pdf aula02.tex
 ```
 
-Os logos da capa (`figures/PUCPR_transparent.png` e `figures/ppgia.png`, os mesmos do template) entram automaticamente se estiverem na pasta `figures/`.
+Os números citados nos slides vêm de `slides/figures/numeros.tex`, gerado a partir da execução de referência. Os logos da capa (`figures/PUCPR_transparent.png` e `figures/ppgia.png`, os mesmos do template) entram automaticamente se estiverem na pasta `figures/`.
