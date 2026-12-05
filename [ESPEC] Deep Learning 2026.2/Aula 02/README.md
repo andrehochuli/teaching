@@ -28,6 +28,7 @@ Uma aula prática, com um só problema do começo ao fim: classificar as imagens
 | Arquivo | Conteúdo |
 |---|---|
 | `Aula_02_MLP_e_CNN.ipynb` | notebook da prática, todo em PyTorch (Colab com GPU T4) |
+| `Aula02_Treinando_Redes_1_Aluno.ipynb` | versão do aluno: funções e preparação dos dados prontas, células dos experimentos em branco (o código é liberado durante a aula) e os GIFs da pasta `gifs/` |
 | `slides/aula02.tex` | slides em Beamer, no padrão do template |
 | `slides/aula02.pdf` | slides compilados |
 | `slides/figures/` | figuras e tabelas usadas nos slides (resultados de uma execução de referência) |
