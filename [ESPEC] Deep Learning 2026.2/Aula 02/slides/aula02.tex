@@ -128,19 +128,20 @@ Especializa\c{c}\~ao em Deep Learning\\[0.3em]
 % -----------------------------------------------------------------------------
 \begin{frame}{Plano de Aula}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\begin{block}{Parte 1 -- MLP: a imagem como vetor}
+\begin{column}{0.56\textwidth}
+\begin{block}{Parte 1 -- Os problemas de uma rede profunda}
 \small
 \begin{itemize}
   \item PyTorch em 5 minutos
-  \item Crescendo a rede: largura e profundidade
-  \item Treinando mais rápido: otimizadores, taxa de aprendizado, lote, BatchNorm
-  \item Overfitting: early stopping, dropout, weight decay, aumento de dados
-  \item O teto da MLP
+  \item Crescendo a rede e o problema da profundidade
+  \item Treinando mais rápido: otimizadores, taxa, lote, BatchNorm
+  \item Overfitting: early stopping, dropout, weight decay, aumento
+  \item Por que o deep decolou por volta de 2012
+  \item O teto da MLP: quando a profundidade compensa?
 \end{itemize}
 \end{block}
 \end{column}
-\begin{column}{0.48\textwidth}
+\begin{column}{0.40\textwidth}
 \begin{block}{Parte 2 -- CNN (última hora)}
 \small
 \begin{itemize}
@@ -153,7 +154,7 @@ Especializa\c{c}\~ao em Deep Learning\\[0.3em]
 \end{column}
 \end{columns}
 
-\vspace{0.4cm}
+\vspace{0.2cm}
 \takeaway{Um só problema a aula toda: classificar as imagens do CIFAR-10.}
 \end{frame}
 
@@ -279,7 +280,7 @@ MLP 1$\times$256 & 789\,258 & 10 & \dots & \dots & \dots \\
 \end{frame}
 
 % =============================================================================
-\abrebloco{Parte 1}{MLP: a Imagem como Vetor}{Crescer a rede, treinar mais rápido, evitar a decoreba}
+\abrebloco{Parte 1}{Os Problemas de uma Rede Profunda}{No Tópico 01: overfitting e vanishing, na teoria.\\ Hoje: acontecendo na tela, com a MLP e o CIFAR em vetor,\\ e as ferramentas que resolvem cada um.}
 % -----------------------------------------------------------------------------
 \begin{frame}{Crescendo a Rede}
 \begin{columns}[T,onlytextwidth]
@@ -513,6 +514,35 @@ A rede está \key{decorando} as imagens de treino, em vez de aprender o que vale
 \end{frame}
 
 % -----------------------------------------------------------------------------
+\begin{frame}{Por que o Deep Decolou por Volta de 2012}
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  ano/.style={font=\small\bfseries, text=Accent},
+  marco/.style={font=\scriptsize, text width=2.3cm, align=center, anchor=north}]
+\draw[-Latex, thick, Accent2] (-0.6,0) -- (12.0,0);
+\foreach \x/\a in {0/1986, 2.75/2009, 5.5/2011, 8.25/2012, 11/2015} {
+  \fill[Accent] (\x,0) circle (3pt);
+  \node[ano] at (\x,0.45) {\a};
+}
+\node[marco] at (0,-0.3) {Backpropagation, com momento\\[0.1cm] \textcolor{Accent2}{(Tópico 01)}};
+\node[marco] at (2.75,-0.3) {ImageNet:\\ milhões de imagens\\ rotuladas\\[0.1cm] \textcolor{Accent2}{(dados)}};
+\node[marco] at (5.5,-0.3) {\key{ReLU}\\ em redes profundas};
+\node[marco] at (8.25,-0.3) {AlexNet: CNN treinada em \key{GPU}, com \key{ReLU}, \key{dropout} e \key{aumento de dados}};
+\node[marco] at (11,-0.3) {\key{Adam} e \key{BatchNorm}\\[0.1cm] ResNet: 152 camadas};
+\end{tikzpicture}
+
+\vspace{0.5cm}
+\raggedright
+\small
+\begin{itemize}
+  \item Em 2012, a AlexNet venceu o desafio ImageNet com erro (top-5) de 15,3\%, contra 26,2\% do 2º lugar.
+  \item Já eram antigos: momento, weight decay e early stopping (anos 80 e 90). O que faltava eram \key{dados}, \key{GPU} e ferramentas para treinar redes profundas.
+\end{itemize}
+
+\takeaway{As ferramentas da Parte 1 tornaram as redes profundas treináveis. A AlexNet juntou várias delas numa CNN: é para lá que vamos.}
+\end{frame}
+
+% -----------------------------------------------------------------------------
 \begin{frame}{O Teto da MLP: Pixels Embaralhados}
 \begin{columns}[T,onlytextwidth]
 \begin{column}{0.5\textwidth}
@@ -541,6 +571,56 @@ Para a MLP, \key{nada muda}: ela nunca usou a vizinhança dos pixels.
 \end{columns}
 
 \takeaway{Em imagens, o que importa é \textbf{local} e aparece em \textbf{qualquer posição}.}
+\end{frame}
+
+% -----------------------------------------------------------------------------
+\begin{frame}{Profundidade: Quando Compensa?}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.5\textwidth}
+\small
+Com o mesmo treino (SGD, 10 épocas):
+
+\vspace{0.2cm}
+\centering
+\begin{tabular}{lcr}
+\toprule
+MLP & camadas & \textbf{validação} \\
+\midrule
+1$\times$1024 & 1 & \num{acc1x1024} \\
+3$\times$1024 & 3 & \num{acc3x1024Sgd} \\
+10$\times$256 + BatchNorm & 10 & \num{accProfundaBN} \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3cm}
+\raggedright
+Na MLP, empilhar camadas \key{quase não mudou} a validação.
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+\begin{tikzpicture}[
+  nivel/.style={draw=Accent, rounded corners=2pt, minimum width=1.6cm, minimum height=0.5cm, font=\scriptsize},
+  desc/.style={font=\scriptsize, anchor=west, text=Accent2}]
+\node[nivel, fill=Accent!5]  (p) at (0,0)   {pixels};
+\node[nivel, fill=Accent!20] (b) at (0,0.9) {bordas};
+\node[nivel, fill=Accent!35] (t) at (0,1.8) {texturas};
+\node[nivel, fill=Accent!55, text=white] (q) at (0,2.7) {partes};
+\node[nivel, fill=Accent, text=white]    (o) at (0,3.6) {objeto};
+\foreach \a/\b in {p/b, b/t, t/q, q/o} \draw[-Latex, Accent] (\a) -- (\b);
+\node[desc] at (1.0,0)   {entrada};
+\node[desc] at (1.0,0.9) {camada 1: bordas (Parte 2)};
+\node[desc] at (1.0,1.8) {camada 2: pelo, listras};
+\node[desc] at (1.0,2.7) {depois: olho, pata, roda};
+\node[desc] at (1.0,3.6) {saída: cavalo};
+\end{tikzpicture}
+
+\vspace{0.2cm}
+\raggedright
+\small Na CNN, cada camada \key{combina} o que a anterior encontrou (Zeiler \& Fergus, 2014). É nessa hierarquia que a profundidade compensa.
+\end{column}
+\end{columns}
+
+\takeaway{Deep não é só ``mais camadas'': cada camada constrói sobre a anterior.}
 \end{frame}
 
 % =============================================================================
@@ -817,12 +897,17 @@ teto da MLP em imagens & não usa a vizinhança dos pixels & \key{CNN}: kernels 
 \begin{frame}{Referências}
 \scriptsize
 \begin{itemize}
+  \item Deng, J. et al. ImageNet: a large-scale hierarchical image database. CVPR, 2009.
+  \item Glorot, X.; Bordes, A.; Bengio, Y. Deep sparse rectifier neural networks. AISTATS, 2011.
   \item Goodfellow, I.; Bengio, Y.; Courville, A. \emph{Deep Learning}. MIT Press, 2016. Caps. 6 a 9. \texttt{deeplearningbook.org}
+  \item He, K.; Zhang, X.; Ren, S.; Sun, J. Deep residual learning for image recognition. CVPR, 2016.
   \item Ioffe, S.; Szegedy, C. Batch normalization: accelerating deep network training by reducing internal covariate shift. ICML, 2015.
   \item Kingma, D.; Ba, J. Adam: a method for stochastic optimization. ICLR, 2015.
   \item Krizhevsky, A. Learning multiple layers of features from tiny images. Tech.\ report, Univ.\ of Toronto, 2009.
+  \item Krizhevsky, A.; Sutskever, I.; Hinton, G. ImageNet classification with deep convolutional neural networks. NeurIPS, 2012.
   \item LeCun, Y.; Bottou, L.; Bengio, Y.; Haffner, P. Gradient-based learning applied to document recognition. \emph{Proc.\ IEEE}, 1998.
   \item Loshchilov, I.; Hutter, F. Decoupled weight decay regularization (AdamW). ICLR, 2019.
+  \item Rumelhart, D.; Hinton, G.; Williams, R. Learning representations by back-propagating errors. \emph{Nature}, 1986.
   \item Srivastava, N. et al. Dropout: a simple way to prevent neural networks from overfitting. JMLR, 2014.
   \item Zeiler, M.; Fergus, R. Visualizing and understanding convolutional networks. ECCV, 2014.
   \item Documentação do PyTorch: \texttt{pytorch.org/tutorials}

@@ -6,7 +6,7 @@
 
 Uma aula prática, com um só problema do começo ao fim: classificar as imagens do CIFAR-10. O foco está nos **problemas e nas soluções**, com teoria leve.
 
-**Parte 1 – MLP com o CIFAR em vetor.** Ir crescendo a rede e, a cada passo, analisar o que ajuda a treinar em menos tempo ou a evitar overfitting: otimizadores, taxa de aprendizado, tamanho do lote, BatchNorm, early stopping, dropout, weight decay e aumento de dados. Termina no teto da MLP: com os pixels embaralhados, ela aprende o mesmo, porque nunca usou a vizinhança.
+**Parte 1 – Os problemas de uma rede profunda (MLP com o CIFAR em vetor).** O overfitting e o vanishing discutidos no Tópico 01 acontecendo na tela. Ir crescendo a rede (o começo é uma revisão rápida) e, a cada passo, analisar o que ajuda a treinar em menos tempo ou a evitar overfitting: otimizadores, taxa de aprendizado, tamanho do lote, BatchNorm, early stopping, dropout, weight decay e aumento de dados. Uma linha do tempo mostra que são essas as ferramentas que fizeram o *deep* decolar por volta de 2012. Termina no teto da MLP: com os pixels embaralhados, ela aprende o mesmo, porque nunca usou a vizinhança; e mais camadas quase não mudaram o resultado. A profundidade compensa quando cada camada constrói sobre a anterior, como na CNN.
 
 **Parte 2 – CNN (última hora).** Os kernels de filtro que os alunos já viram em Visão Computacional (média, Gaussiano, Sobel) viram **pesos aprendidos durante o treino**. Primeira CNN, as ferramentas da Parte 1 aplicadas a ela e a visualização dos kernels aprendidos.
 
@@ -15,13 +15,13 @@ Uma aula prática, com um só problema do começo ao fim: classificar as imagens
 | Notebook | Slides | Conteúdo |
 |---|---|---|
 | 0–2 | 1–6 | CIFAR-10, a imagem como vetor, PyTorch em 5 minutos, o placar |
-| 3–4 | 7–9 | regressão logística; crescendo a rede (largura e profundidade); rede profunda demais |
+| 3–4 | 7–9 | regressão logística; crescendo a rede (revisão rápida); rede profunda demais |
 | 5 | 10–13 | otimizadores, taxa de aprendizado, tamanho do lote, BatchNorm |
-| 6 | 14–16 | overfitting; early stopping, dropout, weight decay, aumento de dados |
-| 7 | 17 | o teto da MLP: pixels embaralhados |
-| 8–9 | 18–22 | kernels de Visão Computacional; `nn.Conv2d`; localidade e compartilhamento de pesos; pooling |
-| 10–13 | 23–25 | primeira CNN; CNN com as ferramentas da Parte 1; kernels e mapas aprendidos; pixels embaralhados na CNN |
-| 14–15 | 26–28 | placar final (teste), resumo e "Para refletir" |
+| 6 | 14–17 | overfitting; early stopping, dropout, weight decay, aumento de dados; por que o *deep* decolou por volta de 2012 |
+| 7 | 18–19 | o teto da MLP: pixels embaralhados; profundidade: quando compensa? |
+| 8–9 | 20–24 | kernels de Visão Computacional; `nn.Conv2d`; localidade e compartilhamento de pesos; pooling |
+| 10–13 | 25–27 | primeira CNN; CNN com as ferramentas da Parte 1; kernels e mapas aprendidos; pixels embaralhados na CNN |
+| 14–15 | 28–30 | placar final (teste), resumo e "Para refletir" |
 
 ## Arquivos
 
